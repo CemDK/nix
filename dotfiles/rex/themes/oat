@@ -1,0 +1,25 @@
+# oat: orange and teal, migrated from ~/.config/alacritty/themes/orange-and-teal.toml
+background = #062027
+foreground = #93a1a1
+cursor-color = #839496
+cursor-text = #002b36
+
+# normal
+palette = 0=#005f60
+palette = 1=#ff4500
+palette = 2=#8ec07c
+palette = 3=#f78104
+palette = 4=#268bd2
+palette = 5=#a277ff
+palette = 6=#2aa198
+palette = 7=#a6b2b2
+
+# bright
+palette = 8=#003c3d
+palette = 9=#ff7f50
+palette = 10=#a9d196
+palette = 11=#ffa940
+palette = 12=#5eafed
+palette = 13=#c4a6ff
+palette = 14=#4ec2b8
+palette = 15=#7a8787

@@ -1,0 +1,25 @@
+# oat light: light variant of oat (orange and teal)
+background = #eef3f1
+foreground = #0b3a40
+cursor-color = #d96a00
+cursor-text = #eef3f1
+
+# normal
+palette = 0=#062027
+palette = 1=#c43500
+palette = 2=#4a7a3a
+palette = 3=#b05800
+palette = 4=#1d6aa8
+palette = 5=#6c44c4
+palette = 6=#16756d
+palette = 7=#7a8a8a
+
+# bright
+palette = 8=#005f60
+palette = 9=#d9470c
+palette = 10=#5b8a48
+palette = 11=#c96800
+palette = 12=#2a7fc0
+palette = 13=#8458dc
+palette = 14=#1d8c82
+palette = 15=#c9d4d2

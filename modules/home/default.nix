@@ -15,6 +15,7 @@ let
     lazygit = "${localFiles}/lazygit";
     mango = "${localFiles}/mango";
     neovide = "${localFiles}/neovide";
+    rex = "${localFiles}/rex";
     rofi = "${localFiles}/rofi";
     tmux = "${localFiles}/tmux";
     waybar = "${localFiles}/waybar";
@@ -124,6 +125,10 @@ in
   home.file.".claude/output-styles".source = link "${localFiles}/claude/output-styles";
   home.file.".claude/skills/pace".source = link "${localFiles}/claude/skills/pace";
   home.file.".claude/skills/pacing".source = link "${localFiles}/claude/skills/pacing";
+
+  home.file.".local/bin/rex" = lib.mkIf pkgs.stdenv.isDarwin {
+    source = link "${config.home.homeDirectory}/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex";
+  };
 
   home.activation.generateSshKey = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     if [ ! -f "$HOME/.ssh/id_ed25519" ]; then
