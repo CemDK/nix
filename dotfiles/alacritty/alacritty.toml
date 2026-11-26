@@ -31,4 +31,6 @@ bindings = [
   { key = "C", mods = "Control|Shift", action = "Copy" },
   { key = "V", mods = "Control", action = "Paste" },
   { key = "Return", mods = "Shift", chars = "\\\r" },
+  { key = "K", mods = "Control", mode = "~Vi|~Search", chars = "\u000b" },
+  { key = "K", mods = "Control", mode = "~Vi|~Search", action = "ClearHistory" },
 ]

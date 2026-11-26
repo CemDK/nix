@@ -108,6 +108,8 @@
         bindkey "^N" history-beginning-search-forward
         bindkey '^ ' autosuggest-accept
         bindkey '^z' autosuggest-accept
+        # Ctrl-k clears the screen (outside tmux; tmux handles it itself)
+        bindkey '^K' clear-screen
 
         # Arrow key navigation of history
         bindkey '^[[1;5A' up-line-or-history
