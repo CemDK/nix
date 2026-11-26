@@ -5,12 +5,12 @@
 # context, diff, spend), then a 2x2 grid of meters — each a label, a progress
 # bar, a percentage and a context-specific value:
 #
-#   ┌───┬──────────────────┬───────────────┬────────┬──────────────┬───────┬────────────────┐
-#   │ I │ Opus 5 [1m] high │ ~/.config/nix │ ⎇ main │ 122.4k (12%) │ +0 -0 │ session $47.30 │
-#   ├───┴──────────────────┴───────────────┴────┬───┴──────────────┴───────┴────────────────┤
-#   │ ctx  ━━──────────────────  12%     122.4k │ 5h   ━━━━━━━─────────────  34%    (21:48) │
-#   │ cost ━━━━━━━━━───────────  47%     $94.60 │ 7d   ━───────────────────   3% (Sa 07:38) │
-#   └───────────────────────────────────────────┴───────────────────────────────────────────┘
+#   ┌─────────────┬───────────────┬────────┬─────────┬───────┬──────────┐
+#   │ Opus 5 [1m] │ ~/.config/nix │ ⎇ main │ 0 (12%) │ +0 -0 │ $47.30   │
+#   ├─────────────┴───────────────┴───┬────┴─────────┴───────┴──────────┤
+#   │ ctx  ━───────────  12%        0 │ 5h   ━━━━────────  34%    03:52 │
+#   │ cost ━━━━━━──────  47%      $47 │ 7d   ━───────────   3% Th 02:52 │
+#   └─────────────────────────────────┴─────────────────────────────────┘
 export LC_ALL=C.UTF-8
 
 input=$(cat)
@@ -187,16 +187,17 @@ bar() {
   printf '%s%s%s%s%s' "$3" "${out:0:n}" "$DIM" "${out:n}" "$RESET"
 }
 
-# The non-bar parts of a cell: "ctx " + " " + " 12%" + " " + value.
-CELL_FIXED=11
+# The non-bar parts of a cell besides the percentage digits and the value:
+# "ctx " + " " + " " + "%" + " ".
+CELL_FIXED=8
 
-# cell LABEL PCT VALUE BARW VALW COLOR -> "ctx  ━───────────  12% 44.3k"
+# cell LABEL PCT VALUE BARW VALW COLOR PCTW -> "ctx  ━───────────  12% 44.3k"
 # The value is right-aligned in its column so the grid reads as two clean
 # edges: labels and bars flush left, percentages and values flush right.
 cell() {
-  printf '%s%-4s%s %s %s%3d%%%s %s%*s%s' \
+  printf '%s%-4s%s %s %s%*d%%%s %s%*s%s' \
     "$DIM" "$1" "$RESET" "$(bar "$2" "$4" "$6")" \
-    "$6" "$2" "$RESET" "$DIM" "$5" "$3" "$RESET"
+    "$6" "$7" "$2" "$RESET" "$DIM" "$5" "$3" "$RESET"
 }
 
 # ── header row ────────────────────────────────────────────────────────────
@@ -291,7 +292,7 @@ if [[ -n "$cost" ]]; then
     # Plain * skips the dot-prefixed .base-* offsets.
     today_cost=$(cat "$tally"/* 2>/dev/null | awk '{s+=$1} END{printf "%.6f", s}')
   fi
-  head_post+="${SEP}${DIM}session${RESET} $(usd "$cost")"
+  head_post+="${SEP}$(usd "$cost")"
 fi
 
 # ── the four meters ───────────────────────────────────────────────────────
@@ -307,7 +308,6 @@ if [[ -n "$usage" ]]; then
   reset_fmt=""
   if [[ -n "$resets_at" ]]; then
     reset_fmt=$(clock "$resets_at" %H:%M)
-    [[ -n "$reset_fmt" ]] && reset_fmt="(${reset_fmt})"
   fi
   lab[0]=5h; pct[0]=$(printf '%.0f' "$usage"); val[0]="$reset_fmt"
   col[0]=$(pace_color "${pct[0]}" "$resets_at" $((5 * 3600)))
@@ -372,7 +372,7 @@ if [[ -n "$usage7" ]]; then
   if [[ -n "$resets7_at" ]]; then
     reset7_fmt=$(clock "$resets7_at" '%a %H:%M')
     # Trim the locale's 3-letter abbreviation to 2 chars: "Mon" -> "Mo".
-    [[ -n "$reset7_fmt" ]] && reset7_fmt="(${reset7_fmt/#???/${reset7_fmt:0:2}})"
+    [[ -n "$reset7_fmt" ]] && reset7_fmt="${reset7_fmt/#???/${reset7_fmt:0:2}}"
   fi
   lab[2]=7d; pct[2]=$(printf '%.0f' "$usage7"); val[2]="$reset7_fmt"
   col[2]=$(pace_color "${pct[2]}" "$resets7_at" $((7 * 24 * 3600)))
@@ -384,7 +384,7 @@ if [[ -n "$today_cost" ]]; then
   lab[3]=cost
   pct[3]=$(awk -v c="$today_cost" -v g="$DAILY_GOAL" \
     'BEGIN{printf "%.0f", (g > 0 ? 100*c/g : 0)}')
-  val[3]="$(usd "$today_cost")"
+  val[3]="$(awk -v c="$today_cost" 'BEGIN{printf "$%.0f", c}')"
   col[3]=$(zone "${pct[3]}" "$ZONE_COST")
 fi
 
@@ -410,13 +410,17 @@ grid_total() { printf '%s' $(( ($1 + 2) * cols + cols - 1 )); }
 
 # Values share a common column width so every bar starts and ends at the same
 # column; everything else in a cell is fixed, so the cell width is just
-# $CELL_FIXED + value width + however wide the bars end up.
+# $CELL_FIXED + percentage and value widths + however wide the bars end up.
+# Percentages get at least 3 digits; a meter past 999% widens the column.
 vw=0
+pw=3
 for i in "${lcol[@]}" "${rcol[@]}"; do
-  here "$i" && (( ${#val[$i]} > vw )) && vw=${#val[$i]}
+  here "$i" || continue
+  (( ${#val[$i]} > vw )) && vw=${#val[$i]}
+  (( ${#pct[$i]} > pw )) && pw=${#pct[$i]}
 done
 barw=$BAR_W
-cw=$(( CELL_FIXED + vw + barw ))
+cw=$(( CELL_FIXED + pw + vw + barw ))
 
 # A header wider than the natural grid stretches the table (up to $MAX_W) —
 # and the slack goes into the bars rather than into trailing whitespace.
@@ -446,12 +450,12 @@ while (( head_w + 2 > $(grid_total $cw) )); do cw=$(( cw + 1 )); done
 
 inner=$(( cw + 2 ))
 total=$(grid_total $cw)
-barw=$(( cw - CELL_FIXED - vw ))
+barw=$(( cw - CELL_FIXED - pw - vw ))
 
 # render_cell INDEX -> a full-width cell, or blank space if that meter is absent
 render_cell() {
   if here "$1"; then
-    cell "${lab[$1]}" "${pct[$1]}" "${val[$1]}" "$barw" "$vw" "${col[$1]}"
+    cell "${lab[$1]}" "${pct[$1]}" "${val[$1]}" "$barw" "$vw" "${col[$1]}" "$pw"
   else
     printf '%*s' "$cw" ''
   fi

@@ -24,7 +24,7 @@ in
     nodejs
     raycast
     stats
-    claude-code
+    # claude-code
   ];
 
   # Add user packages here
