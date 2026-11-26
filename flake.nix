@@ -94,7 +94,7 @@
             {
               nix-homebrew = {
                 enable = true;
-                enableRosetta = true;
+                enableRosetta = false;
                 autoMigrate = true;
                 mutableTaps = true;
                 user = config.common.user;
