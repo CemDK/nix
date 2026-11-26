@@ -1,7 +1,7 @@
 {
   config,
   lib,
-  self,
+  secrets,
   ...
 }:
 let
@@ -38,10 +38,10 @@ in
 
     sops.secrets = {
       "traefik/dashboard-users" = {
-        sopsFile = "${self}/secrets/homelab/secrets.yaml";
+        sopsFile = secrets + "/homelab/secrets.yaml";
       };
       "traefik/env" = {
-        sopsFile = "${self}/secrets/homelab/secrets.yaml";
+        sopsFile = secrets + "/homelab/secrets.yaml";
       };
     };
 

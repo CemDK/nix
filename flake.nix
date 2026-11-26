@@ -56,7 +56,11 @@
       ];
 
       forAllSystems = lib.genAttrs supportedSystems;
-      args = { inherit self inputs; };
+      args = {
+        inherit self inputs;
+        secrets = ./secrets;
+        dotfiles = ./dotfiles;
+      };
 
       # ========================================================================
       # Home-manager module, shared by nix-darwin and NixOS
