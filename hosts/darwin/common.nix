@@ -70,6 +70,13 @@ in
     HOMEBREW_NO_ENV_HINTS = "1";
   };
 
+  # nix-darwin's tailscale module always installs /etc/resolver/ts.net as a link into
+  # /etc/static. tailscaled (1.104+) refuses to write through that link and reports
+  # "openat ts.net: path escapes from parent" in `tailscale status`. Let tailscaled
+  # own the file; it writes the same `nameserver 100.100.100.100`.
+  environment.etc."resolver/ts.net".enable =
+    lib.mkIf config.services.tailscale.enable (lib.mkForce false);
+
   # ============================================================================
   # KEYBOARD
   # Declarative keyboard layout (US with z/y swapped for QWERTZ muscle memory)
@@ -106,6 +113,24 @@ in
     inherit user;
     inherit home;
   };
+
+  # Anne Pro 2 (PC layout): swap Left Alt <-> Left Cmd so the key next to space is Cmd,
+  # like Alt as mainMod on Linux. Right Alt stays Option for the umlauts. Caps -> Escape.
+  # Same key System Settings > Keyboard > Modifier Keys writes; applied on (re)connect.
+  system.activationScripts.postActivation.text =
+    let
+      device = "1241-41619-0"; # VendorID 0x04d9, ProductID 0xa293
+      remap = src: dst: "<dict><key>HIDKeyboardModifierMappingSrc</key><integer>${toString src}</integer><key>HIDKeyboardModifierMappingDst</key><integer>${toString dst}</integer></dict>";
+      capsLock = 30064771129; # 0x700000039
+      escape = 30064771113; # 0x700000029
+      leftAlt = 30064771298; # 0x7000000E2
+      leftCmd = 30064771299; # 0x7000000E3
+    in
+    ''
+      echo "configuring Anne Pro 2 modifier keys..." >&2
+      sudo -u ${user} defaults -currentHost write -g com.apple.keyboard.modifiermapping.${device} -array \
+        '${remap leftAlt leftCmd}' '${remap leftCmd leftAlt}' '${remap capsLock escape}'
+    '';
 
   # ============================================================================
   # SYSTEM

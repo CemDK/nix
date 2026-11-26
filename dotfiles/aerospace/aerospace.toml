@@ -91,9 +91,11 @@ on-focused-monitor-changed = ['move-mouse monitor-lazy-center']
 # ---------------------------------------------------------------------------
 # WORKSPACE 4
 # ---------------------------------------------------------------------------
+# Finder floats on the workspace it opens on: parked on workspace 4, it pulled focus there every time a background
+# tool (Blender, headless Chrome) quit and macOS made Finder the front app.
 [[on-window-detected]]
     if.app-id = 'com.apple.finder'
-    run = ['move-node-to-workspace 4']
+    run = ['layout floating']
 
 [[on-window-detected]]
     if.app-id = 'com.microsoft.VSCode'

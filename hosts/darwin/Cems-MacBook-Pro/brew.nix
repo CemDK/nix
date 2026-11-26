@@ -80,6 +80,7 @@
       # "obsidian"
       # "ollama-app"
       # "omnidisksweeper"
+      "onedrive"
       # "openscad"
       # "openttd"
       # "orbstack"

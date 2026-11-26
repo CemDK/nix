@@ -70,8 +70,8 @@
       dockerfile-language-server
       lua-language-server
       intelephense
-      omnisharp-roslyn
-      roslyn-ls
+      # omnisharp-roslyn
+      # roslyn-ls
       tailwindcss-language-server
       terraform-ls
       texlab
@@ -88,3 +88,4 @@
       (lib.mkIf pkgs.stdenv.isLinux inotify-tools)
     ];
 }
+

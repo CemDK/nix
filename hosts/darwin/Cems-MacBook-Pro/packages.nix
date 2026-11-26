@@ -54,6 +54,11 @@ in
     uv # blender-mcp server runs via uvx
 
     redis
+
+    # Linux workloads: colima's VM (vz with Rosetta, so amd64 images build fast, e.g. enne-platform's deploy.sh)
+    # and the docker CLI with buildx and compose
+    colima
+    docker-client
   ];
 
   # Add home-manager managed packages here
