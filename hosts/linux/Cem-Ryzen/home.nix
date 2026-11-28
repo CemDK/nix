@@ -31,6 +31,8 @@
   # instead of manually killing and restarting them.”
   systemd.user.startServices = "sd-switch";
 
+  services.ssh-agent.enable = true;
+
   # ============================================================================
   # HOME SETTINGS
   # ============================================================================
