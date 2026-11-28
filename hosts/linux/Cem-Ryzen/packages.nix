@@ -54,9 +54,9 @@
     google-cloud-sdk
     iperf3
     mkvtoolnix-cli
-    spotdl
-    deno
-    yt-dlp
+    unstable.spotdl
+    unstable.deno
+    unstable.yt-dlp
 
     # TODO: look into making this work nicely
     # use this to mount a remote filesystem on my VPS via SSH
