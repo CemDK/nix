@@ -10,9 +10,10 @@
 # cem_ryzen is my main workstation, add this to every rule to ensure I can decrypt and add new secrets from this
 # machine always... (right?)
 #
-# Keys are age keys generated from my id_ed25519 keys in ~/.ssh/ on the relevant machines
+# Machines are the age form of their ssh host key (ssh-to-age). I am my ssh public key: sops reads
+# ~/.ssh/id_ed25519 and asks for its passphrase.
 keys:
-  - &cem_ryzen age1hffev0dhgqnr9l4wh8maaeyzzlgdtkv9nv6p95akxfuxlkm3w3ssqdexyh
+  - &cem_ryzen ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICv2aYggpgL+gvqJZrAOcDbeFuoK28bExP6LLjoBj2J1
   - &lab_phy_01 age10mkxj6m3l33lzfwntx939msnmemedlsvlqzurqc90sjhp0xe5p6qcupz3j
 
 creation_rules:
