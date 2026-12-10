@@ -1,234 +1,239 @@
 {
-    "$schema": "https://json.schemastore.org/claude-code-settings.json",
-    "cleanupPeriodDays": 36500,
-    "attribution": {
-        "commit": "",
-        "pr": ""
-    },
-    "permissions": {
-        "allow": [
-            "WebFetch",
-            "WebSearch",
-            "Glob",
-            "Grep",
-            "LS",
-            "Read",
-            "NotebookRead",
-            "Task",
-            "TodoWrite",
-            "Bash(cat:*)",
-            "Bash(date:*)",
-            "Bash(echo:*)",
-            "Bash(env-names:*)",
-            "Bash(file:*)",
-            "Bash(find:*)",
-            "Bash(grep:*)",
-            "Bash(head:*)",
-            "Bash(ls:*)",
-            "Bash(mkdir:*)",
-            "Bash(pnpm lint:*)",
-            "Bash(sort:*)",
-            "Bash(tail:*)",
-            "Bash(tr:*)",
-            "Bash(wc:*)",
-            "Skill(frontend-design)",
-            "Skill(frontend-design:frontend-design)"
-        ],
-        "deny": [
-            "Read(.env)",
-            "Read(.env.*)",
-            "Read(**/secrets/*)",
-            "Read(**/secrets.env*)",
-            "Read(~/.config/claude/secrets.env*)",
-            "Read(**/*credential*)",
-            "Read(**/*.pem)",
-            "Read(**/*.key)",
-            "Bash(rm -rf:*)",
-            "Bash(rm -fr:*)",
-            "Bash(rm -r -f:*)"
-        ],
-        "defaultMode": "auto"
-    },
-    "skillOverrides": {
-        "vercel-composition-patterns": "off",
-        "vercel-react-best-practices": "off",
-        "web-design-guidelines": "off"
-    },
-    "hooks": {
-        "SessionStart": [
-            {
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": "~/.local/scripts/claude-tmux-hook idle"
-                    }
-                ]
-            },
-            {
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": "/bin/sh -c 'rex __internal session-start --agent claude --feature-session-naming=false 2>/dev/null || true'",
-                        "timeout": 5
-                    }
-                ]
-            }
-        ],
-        "UserPromptSubmit": [
-            {
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": "~/.local/scripts/claude-tmux-hook busy"
-                    },
-                    {
-                        "type": "command",
-                        "command": "~/.local/scripts/claude-budget --hint"
-                    }
-                ]
-            }
-        ],
-        "Notification": [
-            {
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": "~/.local/scripts/claude-tmux-hook waiting"
-                    },
-                    {
-                        "type": "command",
-                        "command": "~/.local/scripts/claude-sound attention"
-                    }
-                ]
-            }
-        ],
-        "PreToolUse": [
-            {
-                "matcher": "AskUserQuestion",
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": "~/.local/scripts/claude-tmux-hook waiting"
-                    },
-                    {
-                        "type": "command",
-                        "command": "~/.local/scripts/claude-sound question"
-                    }
-                ]
-            },
-            {
-                "matcher": "Bash",
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": "~/.local/scripts/claude-docker-inspect-guard"
-                    }
-                ]
-            },
-            {
-                "matcher": "Agent",
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": "~/.local/scripts/claude-budget --gate",
-                        "timeout": 21600
-                    }
-                ]
-            },
-            {
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": "~/.local/scripts/claude-budget --throttle",
-                        "timeout": 21600
-                    }
-                ]
-            }
-        ],
-        "Stop": [
-            {
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": "~/.local/scripts/claude-tmux-hook idle"
-                    },
-                    {
-                        "type": "command",
-                        "command": "~/.local/scripts/claude-sound done"
-                    }
-                ]
-            }
-        ],
-        "SessionEnd": [
-            {
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": "~/.local/scripts/claude-tmux-hook clear"
-                    }
-                ]
-            }
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "cleanupPeriodDays": 36500,
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "permissions": {
+    "allow": [
+      "WebFetch",
+      "WebSearch",
+      "Glob",
+      "Grep",
+      "LS",
+      "Read",
+      "NotebookRead",
+      "Task",
+      "TodoWrite",
+      "Bash(cat:*)",
+      "Bash(date:*)",
+      "Bash(echo:*)",
+      "Bash(env-names:*)",
+      "Bash(file:*)",
+      "Bash(find:*)",
+      "Bash(grep:*)",
+      "Bash(head:*)",
+      "Bash(ls:*)",
+      "Bash(mkdir:*)",
+      "Bash(pnpm lint:*)",
+      "Bash(sort:*)",
+      "Bash(tail:*)",
+      "Bash(tr:*)",
+      "Bash(wc:*)",
+      "Skill(frontend-design)",
+      "Skill(frontend-design:frontend-design)"
+    ],
+    "deny": [
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(**/secrets/*)",
+      "Read(**/secrets.env*)",
+      "Read(~/.config/claude/secrets.env*)",
+      "Read(**/*credential*)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Bash(rm -rf:*)",
+      "Bash(rm -fr:*)",
+      "Bash(rm -r -f:*)"
+    ],
+    "defaultMode": "auto"
+  },
+  "skillOverrides": {
+    "vercel-composition-patterns": "off",
+    "vercel-react-best-practices": "off",
+    "web-design-guidelines": "off"
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.local/scripts/claude-tmux-hook idle"
+          }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'rex __internal session-start --agent claude --feature-session-naming=false 2>/dev/null || true'",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.local/scripts/claude-tmux-hook busy"
+          },
+          {
+            "type": "command",
+            "command": "~/.local/scripts/claude-budget --hint"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.local/scripts/claude-tmux-hook waiting"
+          },
+          {
+            "type": "command",
+            "command": "~/.local/scripts/claude-sound attention"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.local/scripts/claude-tmux-hook waiting"
+          },
+          {
+            "type": "command",
+            "command": "~/.local/scripts/claude-sound question"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.local/scripts/claude-docker-inspect-guard"
+          }
+        ]
+      },
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.local/scripts/claude-budget --gate",
+            "timeout": 21600
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.local/scripts/claude-budget --throttle",
+            "timeout": 21600
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.local/scripts/claude-tmux-hook idle"
+          },
+          {
+            "type": "command",
+            "command": "~/.local/scripts/claude-sound done"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.local/scripts/claude-tmux-hook clear"
+          }
+        ]
+      }
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "~/.claude/statusline.sh",
+    "refreshInterval": 10
+  },
+  "enabledPlugins": {
+    "frontend-design@claude-plugins-official": true,
+    "feature-dev@claude-plugins-official": false,
+    "code-review@claude-plugins-official": true,
+    "security-guidance@claude-plugins-official": true,
+    "agent-sdk-dev@claude-plugins-official": false,
+    "explanatory-output-style@claude-plugins-official": false,
+    "rust-analyzer-lsp@claude-plugins-official": false,
+    "typescript-lsp@claude-plugins-official": false,
+    "lua-lsp@claude-plugins-official": false,
+    "plugin-dev@claude-plugins-official": false,
+    "learning-output-style@claude-plugins-official": false,
+    "pr-review-toolkit@claude-plugins-official": false,
+    "code-review@claude-code-plugins": false,
+    "claude-code-wakatime@wakatime": true,
+    "figma@claude-plugins-official": false,
+    "mattpocock-skills@claude-plugins-official": true,
+    "design@synced": false,
+    "marketing@synced": false,
+    "searchfit-seo@synced": false,
+    "engineering@synced": false
+  },
+  "extraKnownMarketplaces": {
+    "claude-code-plugins": {
+      "source": {
+        "source": "github",
+        "repo": "anthropics/claude-code"
+      }
     },
-    "statusLine": {
-        "type": "command",
-        "command": "~/.claude/statusline.sh",
-        "refreshInterval": 10
+    "wakatime": {
+      "source": {
+        "source": "git",
+        "url": "https://github.com/wakatime/claude-code-wakatime.git"
+      }
+    }
+  },
+  "outputStyle": "clarity",
+  "spinnerTipsEnabled": false,
+  "alwaysThinkingEnabled": true,
+  "effortLevel": "high",
+  "modelSettings": {
+    "claude-fable-5-1": {
+      "effortLevel": "high"
     },
-    "enabledPlugins": {
-        "frontend-design@claude-plugins-official": true,
-        "feature-dev@claude-plugins-official": false,
-        "code-review@claude-plugins-official": true,
-        "security-guidance@claude-plugins-official": true,
-        "agent-sdk-dev@claude-plugins-official": false,
-        "explanatory-output-style@claude-plugins-official": false,
-        "rust-analyzer-lsp@claude-plugins-official": false,
-        "typescript-lsp@claude-plugins-official": false,
-        "lua-lsp@claude-plugins-official": false,
-        "plugin-dev@claude-plugins-official": false,
-        "learning-output-style@claude-plugins-official": false,
-        "pr-review-toolkit@claude-plugins-official": false,
-        "code-review@claude-code-plugins": false,
-        "claude-code-wakatime@wakatime": true,
-        "figma@claude-plugins-official": false,
-        "mattpocock-skills@claude-plugins-official": true
-    },
-    "extraKnownMarketplaces": {
-        "claude-code-plugins": {
-            "source": {
-                "source": "github",
-                "repo": "anthropics/claude-code"
-            }
-        },
-        "wakatime": {
-            "source": {
-                "source": "git",
-                "url": "https://github.com/wakatime/claude-code-wakatime.git"
-            }
-        }
-    },
-    "outputStyle": "clarity",
-    "spinnerTipsEnabled": false,
-    "alwaysThinkingEnabled": true,
-    "effortLevel": "high",
-    "modelSettings": {
-        "claude-fable-5-1": {
-            "effortLevel": "high"
-        },
-        "claude-opus-5-5": {
-            "effortLevel": "high",
-            "autoCompactWindow": 500000
-        }
-    },
-    "promptSuggestionEnabled": false,
-    "awaySummaryEnabled": false,
-    "showClearContextOnPlanAccept": true,
-    "tui": "fullscreen",
-    "skipWorkflowUsageWarning": true,
-    "editorMode": "vim",
-    "verbose": true,
-    "switchModelsOnFlag": false,
-    "remoteControlAtStartup": true,
-    "agentPushNotifEnabled": true,
-    "voiceEnabled": true
+    "claude-opus-5-5": {
+      "effortLevel": "high",
+      "autoCompactWindow": 500000
+    }
+  },
+  "promptSuggestionEnabled": false,
+  "awaySummaryEnabled": false,
+  "showClearContextOnPlanAccept": true,
+  "tui": "fullscreen",
+  "skipWorkflowUsageWarning": true,
+  "editorMode": "vim",
+  "verbose": true,
+  "switchModelsOnFlag": false,
+  "remoteControlAtStartup": true,
+  "crossSessionInbound": "accept",
+  "agentPushNotifEnabled": true,
+  "voiceEnabled": true
 }
