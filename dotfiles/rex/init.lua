@@ -98,6 +98,57 @@ rex.bind("ctrl+t>shift+9", "session.previous")
 rex.bind("ctrl+t>shift+0", "session.next")
 rex.bind("ctrl+t>o", "session.switch")
 
+-- tmux.conf:94 tmux-sessionizer: pick a project, go to its session, creating it first. A new session's shell runs
+-- the project's .ready-rex when it has one, as ready-tmux ran .ready-tmux.
+local home = os.getenv("HOME")
+rex.action{
+  name = "sessionizer",
+  title = "Open Project Session…",
+  run = function(ctx, args)
+    local found = rex.exec({ "sh", "-c", table.concat({
+      "find ~/dev/personal ~/dev/git ~/dev/public -mindepth 1 -maxdepth 1 -type d 2>/dev/null",
+      "find ~/dev/work -mindepth 2 -maxdepth 2 -type d 2>/dev/null",
+    }, "; ") })
+    local dirs = { home .. "/.config/nix", home .. "/.config/nvim" }
+    for dir in ((found and found.stdout) or ""):gmatch("[^\n]+") do
+      table.insert(dirs, dir)
+    end
+    table.sort(dirs)
+    local items = {}
+    for _, dir in ipairs(dirs) do
+      table.insert(items, { id = dir, title = dir:match("[^/]+$"), subtitle = (dir:gsub("^" .. home, "~")), icon = "folder" })
+    end
+
+    local dir = rex.ui.pick{ title = "Open project", placeholder = "Filter projects", items = items }
+    if dir == nil then return end
+    local name = (dir:match("[^/]+$"):gsub("[;,. ]", "_"))
+
+    local list, err = rex.call("session.list")
+    if list == nil then error(err, 0) end
+    for _, s in ipairs(list.sessions) do
+      if s.label == name then
+        rex.client.queue("session.select", { session_id = s.session_id })
+        return
+      end
+    end
+
+    local ready = io.open(dir .. "/.ready-rex", "r")
+    if ready then ready:close() end
+    local created, cerr = rex.call("session.create", {
+      label = name,
+      initial_windows = { {
+        layout = rex.layout.block{
+          flavor = "com.superlogical.terminal.shell",
+          options = { cwd = dir, initial_input = ready and "./.ready-rex\r" or nil },
+        },
+      } },
+    })
+    if created == nil then error(cerr, 0) end
+    rex.client.queue("session.select", { session_id = created.session_id })
+  end,
+}
+rex.bind("ctrl+t>t", "sessionizer")
+
 -- tmux default keys: copy/paste
 rex.bind("ctrl+t>[", "pane.copy_mode.enter")
 rex.bind("ctrl+t>]", "pane.paste")

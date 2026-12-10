@@ -1,0 +1,730 @@
+#!/usr/bin/env python3
+"""Image pane for Claude Code in Rex.
+
+claude-image-viewer QUEUE   Follow QUEUE (one image path per line) and show the
+                            images in a grid, newest last. Arrows (or hjkl) or
+                            the wheel move the selection; Enter or a click opens
+                            it in a full-window floating Rex pane; q quits.
+claude-image-viewer --show QUEUE INDEX
+                            Show image INDEX of QUEUE as large as fits,
+                            centered. Arrows browse; q, Esc, Enter or a click
+                            closes it. The last image shown becomes the grid's
+                            selection.
+
+Images go to the terminal by file path (kitty graphics, f=100 t=f): Rex reads
+the PNG itself and scales it, so nothing but the path crosses the pty. Non-PNG
+files and large images are converted with sips (macOS) first; without sips,
+chafa draws what isn't a PNG.
+"""
+
+import collections
+import fcntl
+import hashlib
+import json
+import math
+import os
+import re
+import select
+import shutil
+import signal
+import struct
+import subprocess
+import sys
+import termios
+import time
+import tty
+import unicodedata
+from base64 import b64encode
+
+ESC = "\x1b"
+DELETE_IMAGES = f"{ESC}_Ga=d,d=A,q=2{ESC}\\"  # placements and stored data
+PENDING_WAIT = 0.25  # seconds an unfinished escape sequence may wait for the rest
+TILE_COLS = 26  # minimum tile width in the grid, in cells (52-column pane: 2 per row)
+THUMB_PX = 800  # longest side of grid thumbnails, in pixels
+SIPS = shutil.which("sips")
+SIPS_FAILED = set()  # (path, stamp, max_px) sips could not convert; not retried
+
+
+def out(s):
+    sys.stdout.write(s)
+    sys.stdout.flush()
+
+
+def term_size():
+    """(cols, rows, cell width px, cell height px); 8x16 px if unknown."""
+    try:
+        rows, cols, xpx, ypx = struct.unpack(
+            "HHHH", fcntl.ioctl(sys.stdout.fileno(), termios.TIOCGWINSZ, b"\0" * 8)
+        )
+    except OSError:
+        size = shutil.get_terminal_size((80, 24))
+        cols, rows, xpx, ypx = size.columns, size.lines, 0, 0
+    cols, rows = max(1, cols), max(1, rows)
+    return cols, rows, (xpx / cols if xpx else 8.0), (ypx / rows if ypx else 16.0)
+
+
+def wait_for_stable_size(limit=0.6):
+    """A new pane is resized right after it starts; wait until it settles so
+    the first draw is the final one."""
+    last, deadline = term_size(), time.monotonic() + limit
+    while time.monotonic() < deadline:
+        time.sleep(0.04)
+        now = term_size()
+        if now == last:
+            return now
+        last = now
+    return last
+
+
+def file_stamp(path):
+    try:
+        st = os.stat(path)
+        return st.st_mtime_ns, st.st_size
+    except OSError:
+        return None
+
+
+def png_size(path):
+    """(width, height) in pixels if PATH is a PNG, else None."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(24)
+    except OSError:
+        return None
+    if len(head) < 24 or head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
+        return None
+    w, h = struct.unpack(">II", head[16:24])
+    return (w, h) if w and h else None
+
+
+def as_png(path, cache_dir, max_px=None):
+    """A PNG to send for PATH: PATH itself, or a sips conversion (downscaled
+    to MAX_PX) cached in CACHE_DIR. None if only chafa can draw it."""
+    size = png_size(path)
+    if size and (max_px is None or max(size) <= max_px):
+        return path
+    stamp = file_stamp(path)
+    if not SIPS or stamp is None:
+        return path if size else None
+    if (path, stamp, max_px) in SIPS_FAILED:
+        return path if size else None
+    name = hashlib.sha1(f"{path}|{stamp}|{max_px}".encode()).hexdigest()[:20] + ".png"
+    dest = os.path.join(cache_dir, name)
+    if not os.path.exists(dest):
+        tmp = f"{dest}.{os.getpid()}.png"
+        resize = ["-Z", str(max_px)] if max_px else []
+        try:
+            os.makedirs(cache_dir, exist_ok=True)
+            subprocess.run(
+                ["sips", "-s", "format", "png", *resize, path, "--out", tmp],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=20,
+                check=True,
+            )
+            os.replace(tmp, dest)
+        except (OSError, subprocess.SubprocessError):
+            SIPS_FAILED.add((path, stamp, max_px))
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            return path if size else None
+    return dest if png_size(dest) else (path if size else None)
+
+
+def chafa(path, cols, rows):
+    """Kitty escape output for PATH scaled to fit cols x rows cells, or None.
+    Only for files no PNG can be made of."""
+    try:
+        res = subprocess.run(
+            ["chafa", "-f", "kitty", "--animate", "off", "--scale", "max",
+             "--size", f"{cols}x{rows}", "--", path],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            errors="replace",
+            timeout=20,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if res.returncode != 0 or not res.stdout:
+        return None
+    # Drop chafa's closing newline and cursor-show; on the last row the
+    # newline would scroll the screen.
+    return res.stdout.replace(f"{ESC}[?25h", "").rstrip("\n")
+
+
+def chafa_cells(img, default):
+    """(cols, rows) a chafa image covers, read from its kitty a=T header."""
+    header = re.search(r"\x1b_G([^;\x1b]*)", img or "")
+    if header:
+        c = re.search(r"(?:^|,)c=(\d+)", header[1])
+        r = re.search(r"(?:^|,)r=(\d+)", header[1])
+        if c and r:
+            return int(c[1]), int(r[1])
+    return default
+
+
+class Painter:
+    """Draws images into boxes of one terminal. A PNG is sent by path once per
+    screen and placed by id; anything else goes through chafa (cached)."""
+
+    def __init__(self, cache_dir):
+        self.cache_dir = cache_dir
+        self.ids = {}
+        self.next_id = 1
+        self.chafa_cache = collections.OrderedDict()
+
+    def clear(self):
+        """Remove every image before redrawing the screen. Rex drops an
+        image's data once its placements are gone, so ids can't be reused
+        across redraws; sending a path again costs next to nothing."""
+        out(DELETE_IMAGES)
+        self.ids.clear()
+
+    def draw(self, path, col, row, box_cols, box_rows, cw, ch, max_px=None):
+        """Fit PATH into the box at (col, row), centered. False if it failed."""
+        png = as_png(path, self.cache_dir, max_px)
+        size = png_size(png) if png else None
+        if size:
+            key = (png, file_stamp(png))
+            img_id = self.ids.get(key)
+            if img_id is None:
+                img_id, self.next_id = self.next_id, self.next_id + 1
+                self.ids[key] = img_id
+                name = b64encode(os.fsencode(os.path.abspath(png))).decode()
+                out(f"{ESC}_Ga=t,f=100,t=f,i={img_id},q=2;{name}{ESC}\\")
+            w, h = size
+            scale = min(box_cols * cw / w, box_rows * ch / h)
+            c = max(1, min(box_cols, round(w * scale / cw)))
+            r = max(1, min(box_rows, round(h * scale / ch)))
+            x, y = col + (box_cols - c) // 2, row + (box_rows - r) // 2
+            out(f"{ESC}[{y};{x}H{ESC}_Ga=p,i={img_id},c={c},r={r},C=1,q=2{ESC}\\")
+            return True
+        key = (path, file_stamp(path), box_cols, box_rows)
+        if key not in self.chafa_cache:
+            self.chafa_cache[key] = chafa(path, box_cols, box_rows) or False
+            if len(self.chafa_cache) > 32:
+                self.chafa_cache.popitem(last=False)
+        img = self.chafa_cache[key]
+        if not img:
+            return False
+        c, r = chafa_cells(img, (box_cols, box_rows))
+        out(f"{ESC}[{row + max(0, (box_rows - r) // 2)};{col + max(0, (box_cols - c) // 2)}H{img}{ESC}[?25l")
+        return True
+
+
+def cell_width(ch):
+    if unicodedata.combining(ch):
+        return 0
+    return 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+
+
+def fit(text, cols):
+    """TEXT cut to at most COLS terminal cells. Wide characters (CJK, emoji)
+    take two cells, combining marks none. Control characters become '?'."""
+    text = re.sub(r"[\x00-\x1f\x7f-\x9f]", "?", text)
+    kept, used = [], 0
+    for ch in text:
+        w = cell_width(ch)
+        if used + w > cols:
+            break
+        kept.append(ch)
+        used += w
+    return "".join(kept)
+
+
+def display_name(path):
+    """The file name without the hook's snapshot prefix (date-time-pid-)."""
+    return re.sub(r"^\d{8}-\d{6}-\d+-", "", os.path.basename(path))
+
+
+def width(text):
+    return sum(cell_width(ch) for ch in text)
+
+
+def dim(text, cols):
+    """One dim line that never wraps."""
+    return f"{ESC}[2m{fit(text, cols)}{ESC}[0m"
+
+
+class Screen:
+    """Raw mode, alternate screen, hidden cursor and SGR mouse reporting."""
+
+    def __enter__(self):
+        self.fd = sys.stdin.fileno()
+        self.saved = termios.tcgetattr(self.fd)
+        self.pending = ""
+        self.pending_since = 0.0
+        # A closed pane or kill should still restore the terminal.
+        for sig in (signal.SIGTERM, signal.SIGHUP):
+            signal.signal(sig, lambda *_: sys.exit(0))
+        tty.setraw(self.fd)
+        out(f"{ESC}[?1049h{ESC}[?25l{ESC}[?1000h{ESC}[?1006h")
+        return self
+
+    def __exit__(self, *exc):
+        try:
+            out(f"{DELETE_IMAGES}{ESC}[?1006l{ESC}[?1000l{ESC}[?25h{ESC}[?1049l")
+        except OSError:
+            pass
+        finally:
+            try:
+                termios.tcsetattr(self.fd, termios.TCSADRAIN, self.saved)
+            except termios.error:
+                pass
+
+    def events(self, timeout):
+        """Return input events: ('key', name), ('mouse', button, col, row,
+        pressed) or ('eof',). Keys are characters or up/down/left/right.
+        Incomplete sequences wait for the next read."""
+        if self.pending:
+            # An unfinished sequence gets PENDING_WAIT in total, however many
+            # keys arrive meanwhile.
+            timeout = max(0.0, min(timeout, self.pending_since + PENDING_WAIT - time.monotonic()))
+        r, _, _ = select.select([self.fd], [], [], timeout)
+        if self.pending and time.monotonic() - self.pending_since >= PENDING_WAIT:
+            stale, self.pending = self.pending, ""
+            if stale == ESC:
+                return [("key", ESC)] + (self.events(0) if r else [])
+            if not r:
+                return []
+        if not r:
+            # Nothing more arrived: a pending lone Esc was a key press, and an
+            # unfinished sequence (e.g. Alt+P, read as a DCS start) is dropped
+            # so it can't swallow later input.
+            stale, self.pending = self.pending, ""
+            return [("key", ESC)] if stale == ESC else []
+        raw = os.read(self.fd, 4096)
+        if not raw:
+            return [("eof",)]
+        carried = self.pending
+        data = self.pending + raw.decode(errors="replace")
+        self.pending = ""
+        arrows = {"A": "up", "B": "down", "C": "right", "D": "left"}
+        events, i, n = [], 0, len(data)
+        while i < n:
+            if data[i] != ESC:
+                events.append(("key", data[i]))
+                i += 1
+                continue
+            if i + 1 == n:
+                # Esc alone, or the start of a sequence split across reads;
+                # the next read (or its timeout) decides.
+                self.pending = ESC
+                break
+            kind = data[i + 1]
+            if kind == "[":
+                end = i + 2
+                while end < n and not "\x40" <= data[end] <= "\x7e":
+                    end += 1
+                if end == n:
+                    self.pending = data[i:]
+                    break
+                body, final = data[i + 2 : end], data[end]
+                if body.startswith("<") and final in "Mm":
+                    try:
+                        b, x, y = (int(v) for v in body[1:].split(";"))
+                        events.append(("mouse", b, x, y, final == "M"))
+                    except ValueError:
+                        pass
+                elif final in arrows:
+                    events.append(("key", arrows[final]))
+                i = end + 1
+            elif kind == "O":
+                if i + 2 == n:
+                    self.pending = data[i:]
+                    break
+                if data[i + 2] in arrows:
+                    events.append(("key", arrows[data[i + 2]]))
+                i += 3
+            elif kind in "_]P":
+                # APC, OSC or DCS: skip to ST (Esc \) or BEL.
+                st, bel = data.find(f"{ESC}\\", i + 2), data.find("\x07", i + 2)
+                ends = [e for e in (st + 1 if st >= 0 else -1, bel) if e >= 0]
+                if not ends:
+                    self.pending = data[i:]
+                    break
+                i = min(ends) + 1
+            else:
+                events.append(("key", ESC))
+                i += 1
+        if len(self.pending) > 4096:
+            self.pending = ""
+        # Restart the clock unless the same sequence is still unfinished.
+        if self.pending and not (carried and self.pending.startswith(carried)):
+            self.pending_since = time.monotonic()
+        return events
+
+
+def rex(*args):
+    """Run a rex command; its stdout, or None on any failure."""
+    try:
+        res = subprocess.run(
+            ["rex", *args],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            errors="replace",
+            timeout=10,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return res.stdout if res.returncode == 0 else None
+
+
+class Floats:
+    """Opens an image in a full-window floating pane, replacing the previous one."""
+
+    def __init__(self):
+        self.me = os.environ.get("REX_BLOCK")
+        self.layer = None
+
+    def close(self):
+        if self.me and self.layer:
+            rex("api", "call", "-s", self.me, "session.close_layer", json.dumps({"layer_id": self.layer}))
+        self.layer = None
+
+    def open(self, queue_path, index):
+        if not self.me:
+            return
+        self.close()
+        try:
+            window_id = json.loads(rex("block", "inspect", self.me, "--json") or "null")["block"]["window_id"]
+        except (ValueError, KeyError, TypeError):
+            window_id = None
+        options = {
+            "shell": "none",
+            "command": [sys.executable, os.path.abspath(__file__), "--show", queue_path, str(index)],
+        }
+        chafa_bin = shutil.which("chafa")
+        if chafa_bin:
+            options["path_prepend"] = [os.path.dirname(chafa_bin)]
+        args = {
+            "bounds": [0, 0, 1, 1],
+            "focus": True,
+            "layout": {
+                "block": {
+                    "flavor": "com.superlogical.terminal.shell",
+                    "label": "image",
+                    "options": options,
+                }
+            },
+        }
+        if window_id:
+            args["window_id"] = window_id
+        try:
+            self.layer = json.loads(
+                rex("api", "call", "-s", self.me, "session.new_layer", json.dumps(args)) or "null"
+            )["layer_id"]
+        except (ValueError, KeyError, TypeError):
+            self.layer = None
+
+
+class Queue:
+    """Reads complete lines appended to the queue file; restarts if it shrinks."""
+
+    def __init__(self, path):
+        self.path, self.pos = path, 0
+
+    def read(self):
+        """(reset, new_paths). reset means the file was truncated."""
+        try:
+            with open(self.path, "rb") as f:
+                size = os.fstat(f.fileno()).st_size
+                reset = size < self.pos
+                if reset:
+                    self.pos = 0
+                f.seek(self.pos)
+                chunk = f.read()
+        except OSError:
+            return False, []
+        end = chunk.rfind(b"\n")
+        if end < 0:
+            return reset, []
+        self.pos += end + 1
+        # split on \n only: splitlines() would also break paths at \r or U+2028.
+        lines = chunk[: end + 1].decode(errors="replace").split("\n")
+        return reset, [line for line in lines if line.strip()]
+
+
+class Selection:
+    """The float's last shown index, passed to the grid through QUEUE.sel.
+    Only the float writes it, so the grid can't overwrite the float's choice."""
+
+    def __init__(self, queue_path):
+        self.path, self.stamp = f"{queue_path}.sel", file_stamp(f"{queue_path}.sel")
+
+    def write(self, index):
+        try:
+            tmp = f"{self.path}.{os.getpid()}"
+            with open(tmp, "w") as f:
+                f.write(f"{index}\n")
+            os.replace(tmp, self.path)
+        except OSError:
+            pass
+
+    def changed(self):
+        """The index if the float wrote one since we last looked."""
+        stamp = file_stamp(self.path)
+        if stamp is None or stamp == self.stamp:
+            return None
+        self.stamp = stamp
+        try:
+            with open(self.path) as f:
+                return int(f.read().strip())
+        except (OSError, ValueError):
+            return None
+
+
+def frame(x, y, w, h, title, selected):
+    """A box at (x, y), w x h cells, with TITLE in its top edge."""
+    if selected:
+        style, (tl, tr, bl, br, hz, vt) = f"{ESC}[1;36m", "┏┓┗┛━┃"
+    else:
+        style, (tl, tr, bl, br, hz, vt) = f"{ESC}[2m", "┌┐└┘─│"
+    inner = max(0, w - 2)
+    label = fit(f" {title} ", inner)
+    parts = [f"{style}{ESC}[{y};{x}H{tl}{label}{hz * (inner - width(label))}{tr}"]
+    for k in range(1, h - 1):
+        parts.append(f"{ESC}[{y + k};{x}H{vt}{ESC}[{y + k};{x + w - 1}H{vt}")
+    parts.append(f"{ESC}[{y + h - 1};{x}H{bl}{hz * inner}{br}{ESC}[0m")
+    out("".join(parts))
+
+
+def show(queue_path, index):
+    """Full-pane view of one image; arrows browse the queue."""
+    queue, selection = Queue(queue_path), Selection(queue_path)
+    painter = Painter(f"{queue_path}.cache")
+    paths = []
+    resized = [False]
+    signal.signal(signal.SIGWINCH, lambda *_: resized.__setitem__(0, True))
+
+    def header(cols):
+        title = f"{index + 1}/{len(paths)}  {display_name(paths[index])}"
+        hint = "  ← → browse   q close"
+        out(f"{ESC}[1;1H{ESC}[2K" + dim(fit(title, max(0, cols - width(hint))) + hint, cols))
+
+    shown = None  # index last drawn; handed back to the grid on exit
+    with Screen() as scr:
+        try:
+            size = wait_for_stable_size()
+            dirty = True
+            while True:
+                reset, new = queue.read()
+                if reset:
+                    paths = []
+                    dirty = True
+                if new:
+                    paths.extend(new)
+                if not paths:
+                    return
+                index = min(max(0, index), len(paths) - 1)
+                if resized[0]:
+                    resized[0] = False
+                    size = term_size()
+                    dirty = True
+                cols, rows, cw, ch = size
+                if dirty:
+                    dirty = False
+                    as_png(paths[index], painter.cache_dir)  # convert before the screen goes blank
+                    painter.clear()
+                    out(f"{ESC}[2J")
+                    header(cols)
+                    if not painter.draw(paths[index], 1, 2, cols, max(1, rows - 1), cw, ch):
+                        out(f"{ESC}[2;1H" + dim("could not draw this file", cols))
+                    shown = index
+                    selection.write(index)
+                elif new:
+                    header(cols)  # the count changed; the image didn't
+                for ev in scr.events(0.25):
+                    if ev[0] == "eof":
+                        return
+                    step = 0
+                    if ev[0] == "key":
+                        if ev[1] in ("q", ESC, "\r", "\x03"):
+                            return
+                        step = {"left": -1, "up": -1, "h": -1, "k": -1,
+                                "right": 1, "down": 1, "l": 1, "j": 1}.get(ev[1], 0)
+                    elif ev[0] == "mouse" and ev[4]:
+                        if ev[1] == 0:
+                            return
+                        step = {64: -1, 65: 1}.get(ev[1], 0)
+                    if step and 0 <= index + step < len(paths):
+                        index += step
+                        dirty = True
+        finally:
+            # The image shown last becomes the grid's selection, also when a
+            # newer image arrived while the float was open.
+            # Not `index`: a key read together with q may have moved it to an
+            # image that was never drawn.
+            if shown is not None:
+                selection.write(shown)
+
+
+def grid_move(sel, key, count, per_row):
+    """The selection after KEY in a grid of COUNT tiles, PER_ROW per row.
+    Up and down never move sideways at the top or bottom row."""
+    last_row = (count - 1) // per_row
+    if key in ("left", "h"):
+        return max(0, sel - 1)
+    if key in ("right", "l"):
+        return min(count - 1, sel + 1)
+    if key in ("up", "k"):
+        return sel - per_row if sel >= per_row else sel
+    if key in ("down", "j"):
+        return min(count - 1, sel + per_row) if sel // per_row < last_row else sel
+    return sel
+
+
+def view(queue_path):
+    """The grid pane."""
+    queue, selection = Queue(queue_path), Selection(queue_path)
+    painter = Painter(f"{queue_path}.cache")
+    floats = Floats()
+    paths = []
+    sel = 0
+    top_row = 0  # first grid row on screen
+    tiles = []  # (x, y, w, h, index) on screen
+    resized = [False]
+    full = True  # redraw everything
+    frames = False  # redraw only the frames (selection moved)
+    signal.signal(signal.SIGWINCH, lambda *_: resized.__setitem__(0, True))
+
+    # The hook checks this pid to decide whether to reuse this pane. It is
+    # written after Screen installs the SIGTERM/SIGHUP handlers, so the
+    # finally below removes it on those too.
+    pid_file = f"{queue_path}.pid"
+
+    def adopt_float_choice():
+        """Take the float's last image as the selection, if it wrote one."""
+        nonlocal sel, frames
+        picked = selection.changed()
+        if picked is None:
+            return
+        if picked >= len(paths):
+            selection.stamp = None  # the float saw a newer image; retry once it's loaded
+            return
+        if 0 <= picked != sel:
+            sel, frames = picked, True
+
+    try:
+        with Screen() as scr:
+            with open(pid_file, "w") as f:
+                f.write(f"{os.getpid()}\n")
+            out(f"{ESC}]0;images\x07")
+            size = wait_for_stable_size()
+            while True:
+                if resized[0]:
+                    resized[0] = False
+                    size = term_size()
+                    full = True
+                cols, rows, cw, ch = size
+                per_row = max(1, cols // TILE_COLS)
+                tile_w = cols // per_row
+                inner_w = max(1, tile_w - 2)
+                # Image boxes are 4:3 in pixels; tiles add a one-cell frame.
+                inner_h = min(max(1, round(inner_w * cw * 0.75 / ch)), max(1, rows - 2))
+                tile_h = inner_h + 2
+                rows_on_screen = max(1, rows // tile_h)
+
+                reset, new = queue.read()
+                if reset:
+                    paths, sel, top_row = [], 0, 0
+                    full = True
+                if new:
+                    following = not paths or sel == len(paths) - 1
+                    paths.extend(new)
+                    if following:
+                        sel = len(paths) - 1
+                    full = True
+                adopt_float_choice()
+
+                # Keep the selection on screen.
+                grid_rows = math.ceil(len(paths) / per_row)
+                sel_row = sel // per_row
+                new_top = max(min(top_row, sel_row), sel_row - rows_on_screen + 1)
+                new_top = min(max(0, new_top), max(0, grid_rows - rows_on_screen))
+                if new_top != top_row:
+                    top_row = new_top
+                    full = True
+
+                if full:
+                    full = frames = False
+                    visible = range(top_row * per_row, min(len(paths), (top_row + rows_on_screen) * per_row))
+                    for i in visible:
+                        as_png(paths[i], painter.cache_dir, THUMB_PX)  # convert before the screen goes blank
+                    painter.clear()
+                    out(f"{ESC}[2J{ESC}[H")
+                    tiles.clear()
+                    if not paths:
+                        out(dim("Waiting for images. Arrows select, Enter or a click enlarges.", cols))
+                    for i in visible:
+                        r, c = divmod(i, per_row)
+                        x, y = 1 + c * tile_w, 1 + (r - top_row) * tile_h
+                        tiles.append((x, y, tile_w, tile_h, i))
+                        frame(x, y, tile_w, tile_h, f"{i + 1} {display_name(paths[i])}", i == sel)
+                        if not painter.draw(paths[i], x + 1, y + 1, inner_w, inner_h, cw, ch, THUMB_PX):
+                            out(f"{ESC}[{y + 1};{x + 1}H" + dim("can't draw", inner_w))
+                elif frames:
+                    frames = False
+                    for x, y, w, h, i in tiles:
+                        frame(x, y, w, h, f"{i + 1} {display_name(paths[i])}", i == sel)
+
+                events = scr.events(0.25)
+                if events:
+                    # A key right after the float closes must act on the
+                    # float's last image, not the selection from before.
+                    adopt_float_choice()
+                for ev in events:
+                    if ev[0] == "eof":
+                        return
+                    key = None
+                    if ev[0] == "key":
+                        if ev[1] in ("q", "\x03"):
+                            return
+                        if ev[1] == "\r" and paths:
+                            floats.open(queue_path, sel)
+                        key = ev[1]
+                    elif ev[0] == "mouse" and ev[4]:
+                        _, b, x, y, _pressed = ev
+                        if b in (64, 65):
+                            key = "up" if b == 64 else "down"
+                        elif b == 0:
+                            for tx, ty, tw, th, i in tiles:
+                                if tx <= x < tx + tw and ty <= y < ty + th:
+                                    if i != sel:
+                                        sel, frames = i, True
+                                    floats.open(queue_path, i)
+                                    break
+                    if key and paths:
+                        moved = grid_move(sel, key, len(paths), per_row)
+                        if moved != sel:
+                            sel, frames = moved, True
+    finally:
+        floats.close()
+        try:
+            os.remove(pid_file)
+        except OSError:
+            pass
+
+
+def main():
+    if len(sys.argv) == 4 and sys.argv[1] == "--show":
+        try:
+            index = int(sys.argv[3])
+        except ValueError:
+            sys.exit(__doc__)
+        show(sys.argv[2], index)
+    elif len(sys.argv) == 2:
+        view(sys.argv[1])
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

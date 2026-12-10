@@ -67,6 +67,7 @@ in
         bat
         btop
         unstable.ccusage
+        chafa # draws images in Rex panes (claude-image-viewer)
         curl
         fd
         git

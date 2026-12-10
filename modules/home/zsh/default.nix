@@ -46,6 +46,7 @@
           "nv"
           "nvim"
           "nvime"
+          "just secret set * *"
         ];
         save = 100001;
         size = 100000;

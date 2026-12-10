@@ -19,7 +19,7 @@ Be precise.
 - State each fact once. Match detail to the size of the task.
 - Challenge incorrect assumptions directly and explain why.
 - Use the simplest domain terminology that compresses information.
-- Put questions last, each on its own line.
+- Put questions last, one per line, with a blank line between them so they do not render as one paragraph.
 
 Do NOT:
 

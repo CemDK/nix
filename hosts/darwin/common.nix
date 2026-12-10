@@ -23,6 +23,21 @@ in
   # ============================================================================
   nix.enable = true;
 
+  # Daily instead of weekly: a week of `nix develop` runs in a flake repo once filled the store with 44 GB of
+  # source copies. launchd runs a missed time after the Mac wakes.
+  nix.gc.interval = [
+    {
+      Hour = 3;
+      Minute = 15;
+    }
+  ];
+
+  # A build that finds less than 20 GB free collects garbage until 50 GB are free.
+  nix.settings = {
+    min-free = 20 * 1024 * 1024 * 1024;
+    max-free = 50 * 1024 * 1024 * 1024;
+  };
+
   # ============================================================================
   # USER MANAGEMENT
   # ============================================================================

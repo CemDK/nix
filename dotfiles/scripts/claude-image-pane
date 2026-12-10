@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+# Show images Claude sees in a Rex pane beside the Claude pane.
+#
+# Hook mode (PostToolUse, JSON on stdin): a Read of an image file, or any tool
+# whose result holds an image (e.g. a browser screenshot), queues a snapshot of
+# the image for the viewer pane beside this Claude pane and opens it if no
+# viewer is running. Everything after the quick checks runs in the background, so Claude
+# never waits on decoding or Rex.
+#
+# Viewer mode (claude-image-pane --viewer QUEUE): run claude-image-viewer,
+# which shows the images in a grid and opens one in a floating pane.
+#
+# State, per Claude pane ($REX_BLOCK, so /clear and new sessions in the same
+# pane keep one viewer), in $TMPDIR/claude-image-pane/<pane>/:
+#   shots/              snapshots of the images (pruned after a day)
+#   queue-<n>           one queue file per viewer pane; never truncated
+#   current             path of the live viewer's queue
+#   queue-<n>.starting  made by the hook with the pane, removed by the launcher
+#   queue-<n>.pid       the launcher's, then the viewer's pid
+
+set -u
+case "$0" in
+  */*) self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")" ;;
+  *) self="$(command -v -- "$0")" ;;
+esac
+
+if [[ "${1:-}" == "--viewer" ]]; then
+  queue="$2"
+  viewer="$(dirname "$self")/claude-image-viewer"
+  # Publish a pid before removing the startup marker, so the hook always sees
+  # one of them. exec keeps this pid; a slow nix shell stays covered by it.
+  echo $$ >"$queue.pid"
+  rm -f -- "$queue.starting"
+  # sips (macOS) converts what the terminal can't take directly; chafa is
+  # only the fallback where sips is missing.
+  if command -v sips >/dev/null 2>&1 || command -v chafa >/dev/null 2>&1; then
+    exec python3 "$viewer" "$queue"
+  fi
+  if command -v nix >/dev/null 2>&1; then
+    echo "Loading chafa with nix shell…"
+    exec nix shell nixpkgs#chafa -c python3 "$viewer" "$queue"
+  fi
+  rm -f -- "$queue.pid"
+  echo "claude-image-pane: chafa is not installed and nix is not on PATH."
+  sleep 10
+  exit 1
+fi
+
+[[ -n "${REX_BLOCK:-}" ]] || exit 0
+command -v rex >/dev/null 2>&1 || exit 0
+command -v jq >/dev/null 2>&1 || exit 0
+
+input=$(cat)
+
+# Run a command for at most N seconds: perl -e "$BOUND" N CMD...
+# Exit 124 on timeout, like timeout(1), which macOS lacks.
+BOUND='$SIG{ALRM} = sub { kill "TERM", $p; sleep 1; kill "KILL", $p; exit 124 };
+  alarm shift; defined($p = fork) or exit 127; $p or exec @ARGV or exit 127;
+  waitpid $p, 0; exit $? >> 8'
+
+# Image blocks with string data. MCP uses data/mimeType; the API form uses
+# source.data/source.media_type. Other objects tagged "image" are skipped.
+IMAGES='[.tool_response | .. | objects | select(.type == "image")
+  | select(((.data // (.source | objects | .data)) | strings | length) > 0)]'
+
+# One jq pass: tool name, Read's file path, and the image count. Fields are
+# split on US (0x1f): a tab is whitespace to read, so empty fields would
+# collapse.
+IFS=$'\x1f' read -r tool file count < <(jq -r "
+  [ (.tool_name | strings) // \"\",
+    (if .tool_name == \"Read\" then (.tool_input.file_path | strings) // \"\" else \"\" end),
+    (if .tool_name == \"Read\" then 0 else ($IMAGES | length) end | tostring)
+  ] | join(\"\u001f\")" <<<"$input" 2>/dev/null)
+
+pane="${REX_BLOCK//[^A-Za-z0-9_-]/_}"
+state="${TMPDIR:-/tmp}/claude-image-pane/$pane"
+
+if [[ "$tool" == "Read" ]]; then
+  shopt -s nocasematch
+  [[ "$file" =~ \.(png|jpe?g|gif|webp|bmp|tiff?)$ && -f "$file" ]] || exit 0
+  shopt -u nocasematch
+elif [[ "${count:-0}" -eq 0 ]]; then
+  exit 0
+fi
+
+(
+  mkdir -p "$state/shots"
+  find "$state/shots" -type f -mtime +1 -delete 2>/dev/null
+
+  # Snapshot every image, so an overwritten file doesn't change older entries.
+  images=()
+  stamp="$(date +%Y%m%d-%H%M%S)-$$"
+  if [[ "$tool" == "Read" ]]; then
+    name="$(basename "$file")"
+    (( ${#name} > 200 )) && name="${name: -200}" # stay under the 255-byte name limit
+    shot="$state/shots/$stamp-$name"
+    cp -- "$file" "$shot" 2>/dev/null && images+=("$shot")
+  else
+    for ((n = 0; n < count; n++)); do
+      mime=$(jq -r --argjson n "$n" "$IMAGES[\$n]
+        | ((.mimeType // (.source | objects | .media_type)) | strings) // \"\"" <<<"$input")
+      case "$mime" in
+        image/jpeg) ext=jpg ;; image/gif) ext=gif ;; image/webp) ext=webp ;; *) ext=png ;;
+      esac
+      shot="$state/shots/$stamp-$n.$ext"
+      # The payload goes from jq to base64 through pipes, never through read.
+      # tr strips line breaks; jq's gsub takes ~20 s on a wrapped 600 KB payload.
+      if jq -r --argjson n "$n" "$IMAGES[\$n] | (.data // .source.data)" <<<"$input" |
+        tr -d '[:space:]' | base64 --decode >"$shot" 2>/dev/null && [[ -s "$shot" ]]; then
+        images+=("$shot")
+      else
+        rm -f -- "$shot"
+      fi
+    done
+  fi
+  [[ ${#images[@]} -gt 0 ]] || exit 0
+
+  # Parallel hooks: only one may check for and create the pane. The kernel
+  # drops the lock if a hook dies.
+  if command -v flock >/dev/null 2>&1; then
+    exec 9>"$state/lock"
+    flock -w 30 9 || exit 0
+  fi
+
+  # Alive: the launcher hasn't started yet (marker under a minute old), or the
+  # pid belongs to a running launcher or viewer. Check the marker first: the
+  # launcher writes the pid before removing it. The command check guards
+  # against pid reuse after a killed viewer.
+  queue=$(cat "$state/current" 2>/dev/null || true)
+  alive=no
+  if [[ -n "$queue" ]]; then
+    if [[ -n "$(find "$queue.starting" -mmin -1 2>/dev/null)" ]]; then
+      alive=yes
+    else
+      pid=$(cat "$queue.pid" 2>/dev/null || true)
+      if [[ "$pid" =~ ^[0-9]+$ ]] && ps -ww -p "$pid" -o command= 2>/dev/null | grep -q 'claude-image-'; then
+        alive=yes
+      fi
+    fi
+  fi
+
+  if [[ "$alive" == no ]]; then
+    queue="$state/queue-$(date +%s)-$$"
+    : >"$queue"
+    : >"$queue.starting"
+    # At most 10 s, and without the lock's fd, so a stalled Rex can't hold the
+    # lock. rex is a Go binary that ignores SIGALRM, so perl forks and kills it.
+    perl -e "$BOUND" 10 \
+      rex split -b "$REX_BLOCK" --split=right --ratio 25 --label images \
+      --focus=false --json -- "$self" --viewer "$queue" >/dev/null 9>&- || exit 0
+    printf '%s\n' "$queue" >"$state/current"
+  fi
+
+  printf '%s\n' "${images[@]}" >>"$queue"
+) </dev/null >/dev/null 2>&1 &
+
+exit 0

@@ -145,6 +145,18 @@
         ]
       }
     ],
+    "PostToolUse": [
+      {
+        "matcher": "Read|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -x ~/.local/scripts/claude-image-pane ] && ~/.local/scripts/claude-image-pane 2>/dev/null || true",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [
