@@ -51,10 +51,10 @@ in
         MaxAuthTries = 5;
         LogLevel = "VERBOSE";
         KbdInteractiveAuthentication = false;
+        ModuliFile = "${pkgs.runCommand "filter-moduli" { } ''
+          awk '$5 >= 3071' "${config.programs.ssh.package}/etc/ssh/moduli" > "$out"
+        ''}";
       };
-      moduliFile = pkgs.runCommand "filter-moduli" { } ''
-        awk '$5 >= 3071' "${config.programs.ssh.package}/etc/ssh/moduli" > "$out"
-      '';
     };
     gnome.gnome-keyring.enable = true;
     fwupd.enable = true;

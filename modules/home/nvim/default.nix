@@ -49,7 +49,7 @@
       pnpm
       rustup
       (lib.hiPrio rust-analyzer)
-      typescript-go
+      typescript
       php # runtime for php-cs-fixer
 
       # ---------------------------------
@@ -85,7 +85,7 @@
       #  ⚠️ WARNING libuv-watchdirs has known performance issues. Consider installing inotify-tools.
       # inotify-tools
       # only import if x86_64-linux, since inotify-tools is not available for darwin
-      (lib.mkIf pkgs.stdenv.isLinux inotify-tools)
+      (lib.mkIf pkgs.stdenv.hostPlatform.isLinux inotify-tools)
     ];
 }
 

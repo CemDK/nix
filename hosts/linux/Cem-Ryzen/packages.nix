@@ -14,7 +14,6 @@
   # This installs into $HOME/.nix-profile
   home.packages = with pkgs; [
     # Development tools
-    minio-client
     redis
     stripe-cli
     # dioxus-cli

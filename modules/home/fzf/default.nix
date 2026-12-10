@@ -20,7 +20,7 @@
       # "--tmux 80%"
     ];
 
-    historyWidgetOptions = [ "--preview-window=hidden" ];
+    historyWidget.options = [ "--preview-window=hidden" ];
     colors = {
       "fg" = "#93a1a1";
       "hl" = "#268bd2";

@@ -41,7 +41,7 @@
     command claude --tools "$tools" "$@"
   }
 ''
-+ lib.optionalString pkgs.stdenv.isLinux ''
++ lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
   nv() {
     if [[ $(uname -r) == *WSL* ]]; then
       (neovide.exe --frame=none --wsl &)
@@ -50,7 +50,7 @@
     fi
   }
 ''
-+ lib.optionalString pkgs.stdenv.isDarwin ''
++ lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''
   nv() {
     neovide --fork --frame=none
   }

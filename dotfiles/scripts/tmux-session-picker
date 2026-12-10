@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+
+current=$(tmux display-message -p '#S')
+work="$HOME/dev/work/"
+
+selected=$(
+  tmux list-sessions -F '#{session_name}	#{session_path}' |
+    while IFS=$'\t' read -r name path; do
+      [[ $name == "$current" ]] && continue
+      label=$name
+      if [[ $path == "$work"*/* ]]; then
+        parent=${path%/*}
+        label="${parent##*/}/$name"
+      fi
+      printf '%s\t%s\n' "$name" "$label"
+    done |
+    fzf --tmux='42%,22%' --layout=reverse --delimiter='\t' --with-nth=2 |
+    cut -f1
+)
+
+[[ -z $selected ]] && exit 0
+tmux switch-client -t "=$selected"

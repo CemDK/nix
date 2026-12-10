@@ -3,7 +3,7 @@
   config,
   lib,
 }:
-lib.optionalString pkgs.stdenv.isDarwin ''
+lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''
   alias activate-settings="/System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u"
   eval "$(/opt/homebrew/bin/brew shellenv)"
 

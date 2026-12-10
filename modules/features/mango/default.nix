@@ -2,10 +2,10 @@
 {
   imports = [ ../wayland-desktop ];
 
-  # use newer mangowc from unstable nixpkgs
-  programs.mangowc = {
+  # use newer mango from unstable nixpkgs
+  programs.mango = {
     enable = true;
-    package = pkgs.unstable.mangowc;
+    package = pkgs.unstable.mango;
   };
 
   environment.systemPackages = with pkgs; [

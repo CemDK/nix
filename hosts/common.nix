@@ -55,7 +55,7 @@
         automatic = lib.mkDefault true;
         options = "--delete-older-than 30d";
       }
-      // lib.optionalAttrs (!pkgs.stdenv.isDarwin) {
+      // lib.optionalAttrs (!pkgs.stdenv.hostPlatform.isDarwin) {
         dates = "weekly";
       };
     };

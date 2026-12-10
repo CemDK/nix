@@ -22,6 +22,17 @@ let
     wallpapers = "${localFiles}/wallpapers";
     xkb = "${localFiles}/xkb";
   };
+  claudeSkills = lib.mapAttrs' (
+    name: _:
+    lib.nameValuePair ".claude/skills/${name}" { source = link "${localFiles}/claude/skills/${name}"; }
+  ) (lib.filterAttrs (_: type: type == "directory") (builtins.readDir ../../dotfiles/claude/skills));
+  cstack = "${config.home.homeDirectory}/dev/personal/cstack/skills";
+  cstackSkills = lib.listToAttrs (
+    map (name: lib.nameValuePair ".claude/skills/${name}" { source = link "${cstack}/${name}"; }) [
+      "bespoke"
+      "commit-batches"
+    ]
+  );
 in
 {
   imports = [
@@ -29,6 +40,8 @@ in
     ./fzf
     ./nvim
     ./zsh
+    { home.file = claudeSkills; }
+    { home.file = cstackSkills; }
   ];
 
   home = {
@@ -77,11 +90,11 @@ in
 
       ]
       ++ builtins.attrValues scripts
-      ++ lib.optionals pkgs.stdenv.isLinux [
+      ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
         # Linux-only packages
         # anki # using brew for macos
       ]
-      ++ lib.optionals pkgs.stdenv.isDarwin [
+      ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
         flock
       ];
 
@@ -103,7 +116,7 @@ in
       source = link "${config}";
       recursive = true;
     }) configs
-    // lib.optionalAttrs pkgs.stdenv.isDarwin {
+    // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
       "direnv/direnvrc".text = ''
         source ${pkgs.nix-direnv}/share/nix-direnv/direnvrc
       '';
@@ -123,10 +136,8 @@ in
   home.file.".claude/settings.json".source = link "${localFiles}/claude/settings.json";
   home.file.".claude/statusline.sh".source = link "${localFiles}/claude/statusline.sh";
   home.file.".claude/output-styles".source = link "${localFiles}/claude/output-styles";
-  home.file.".claude/skills/pace".source = link "${localFiles}/claude/skills/pace";
-  home.file.".claude/skills/pacing".source = link "${localFiles}/claude/skills/pacing";
 
-  home.file.".local/bin/rex" = lib.mkIf pkgs.stdenv.isDarwin {
+  home.file.".local/bin/rex" = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
     source = link "${config.home.homeDirectory}/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex";
   };
 
@@ -192,7 +203,7 @@ in
       ];
     };
 
-    direnv = lib.mkIf pkgs.stdenv.isLinux {
+    direnv = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
       enable = true;
       enableZshIntegration = true;
       nix-direnv.enable = true;
@@ -205,7 +216,7 @@ in
   # The nix.gc timer in common.nix handles nix-collect-garbage, but doesn't
   # expire home-manager generations or nix profile history. This timer covers
   # those two so old generations don't keep the store bloated.
-  systemd.user.services.nix-generation-cleanup = lib.mkIf pkgs.stdenv.isLinux {
+  systemd.user.services.nix-generation-cleanup = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     Unit.Description = "Expire old Nix and home-manager generations";
     Service = {
       Type = "oneshot";
@@ -229,7 +240,7 @@ in
     };
   };
 
-  systemd.user.timers.nix-generation-cleanup = lib.mkIf pkgs.stdenv.isLinux {
+  systemd.user.timers.nix-generation-cleanup = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     Unit.Description = "Expire old Nix and home-manager generations";
     Timer = {
       OnCalendar = "weekly";

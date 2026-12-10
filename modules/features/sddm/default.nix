@@ -48,7 +48,7 @@ in
 {
   # Graphical login with a session picker (Hyprland, mango, ...).
   # Sessions come from services.displayManager.sessionPackages,
-  # which programs.hyprland / programs.mangowc fill in.
+  # which programs.hyprland / programs.mango fill in.
   services.displayManager = {
     sddm = {
       enable = true;
