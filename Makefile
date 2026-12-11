@@ -12,13 +12,13 @@ NH            := $(shell command -v nh 2>/dev/null || echo "nix run nixpkgs\#nh 
 
 # DARWIN:
 ifeq ($(UNAME),Darwin)
-  SWITCH_CMD := $(NH) darwin switch --show-activation-logs .
+  SWITCH_CMD := $(NH) darwin switch .
 # NIXOS:
 else ifneq ($(wildcard /etc/NIXOS),)
-  SWITCH_CMD := $(NH) os switch --show-activation-logs .
+  SWITCH_CMD := $(NH) os switch .
 # GENERIC LINUX (home-manager):
 else
-  SWITCH_CMD := $(NH) home switch --show-activation-logs .
+  SWITCH_CMD := $(NH) home switch .
 endif
 
 .PHONY: bootstrap check lint switch update clean iso secrets secrets-homelab rekey sync deploy windows

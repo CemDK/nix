@@ -145,6 +145,10 @@ in
       echo "configuring Anne Pro 2 modifier keys..." >&2
       sudo -u ${user} defaults -currentHost write -g com.apple.keyboard.modifiermapping.${device} -array \
         '${remap leftAlt leftCmd}' '${remap leftCmd leftAlt}' '${remap capsLock escape}'
+
+      # Apply defaults (symbolic hotkeys etc.) without logging out
+      echo "activating settings..." >&2
+      sudo -u ${user} /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
     '';
 
   # ============================================================================
@@ -274,6 +278,20 @@ in
             "60".enabled = false; # Disable input source switching (Ctrl+Space) for zsh autosuggestion-accept
             "61".enabled = false; # Disable input source switching (Ctrl+Option+Space)
             "64".enabled = false; # Disable Spotlight search (Cmd+Space) for Raycast
+            # Cmd+Shift+<n> belongs to AeroSpace (move-node-to-workspace)
+            "28".enabled = false; # Disable screenshot of screen to file (Cmd+Shift+3)
+            "29".enabled = false; # Disable screenshot of screen to clipboard (Ctrl+Cmd+Shift+3)
+            "30".enabled = false; # Disable screenshot of selected area to file (Cmd+Shift+4)
+            "31".enabled = false; # Disable screenshot of selected area to clipboard (Ctrl+Cmd+Shift+4)
+            # Screenshot & recording toolbar: Cmd+Shift+5 -> Option+Shift+V
+            "184" = {
+              enabled = true;
+              value = {
+                # ascii 'v', keycode 9, shift+option (131072+524288)
+                parameters = [ 118 9 655360 ];
+                type = "standard";
+              };
+            };
           };
         };
 
