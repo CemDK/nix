@@ -21,21 +21,23 @@ in
   # ============================================================================
   # NIX CONFIGURATION
   # ============================================================================
-  nix.enable = true;
+  nix = {
+    enable = true;
 
-  # Daily instead of weekly: a week of `nix develop` runs in a flake repo once filled the store with 44 GB of
-  # source copies. launchd runs a missed time after the Mac wakes.
-  nix.gc.interval = [
-    {
-      Hour = 3;
-      Minute = 15;
-    }
-  ];
+    # Daily instead of weekly: a week of `nix develop` runs in a flake repo once filled the store with 44 GB of
+    # source copies. launchd runs a missed time after the Mac wakes.
+    gc.interval = [
+      {
+        Hour = 3;
+        Minute = 15;
+      }
+    ];
 
-  # A build that finds less than 20 GB free collects garbage until 50 GB are free.
-  nix.settings = {
-    min-free = 20 * 1024 * 1024 * 1024;
-    max-free = 50 * 1024 * 1024 * 1024;
+    # A build that finds less than 20 GB free collects garbage until 50 GB are free.
+    settings = {
+      min-free = 20 * 1024 * 1024 * 1024;
+      max-free = 50 * 1024 * 1024 * 1024;
+    };
   };
 
   # ============================================================================
@@ -75,22 +77,23 @@ in
   # ============================================================================
   # ENVIRONMENT
   # ============================================================================
-  environment.shells = [
-    pkgs.bash
-    pkgs.zsh
-  ];
+  environment = {
+    shells = [
+      pkgs.bash
+      pkgs.zsh
+    ];
 
-  environment.variables = {
-    HOMEBREW_NO_ANALYTICS = "1";
-    HOMEBREW_NO_ENV_HINTS = "1";
+    variables = {
+      HOMEBREW_NO_ANALYTICS = "1";
+      HOMEBREW_NO_ENV_HINTS = "1";
+    };
+
+    # nix-darwin's tailscale module always installs /etc/resolver/ts.net as a link into
+    # /etc/static. tailscaled (1.104+) refuses to write through that link and reports
+    # "openat ts.net: path escapes from parent" in `tailscale status`. Let tailscaled
+    # own the file; it writes the same `nameserver 100.100.100.100`.
+    etc."resolver/ts.net".enable = lib.mkIf config.services.tailscale.enable (lib.mkForce false);
   };
-
-  # nix-darwin's tailscale module always installs /etc/resolver/ts.net as a link into
-  # /etc/static. tailscaled (1.104+) refuses to write through that link and reports
-  # "openat ts.net: path escapes from parent" in `tailscale status`. Let tailscaled
-  # own the file; it writes the same `nameserver 100.100.100.100`.
-  environment.etc."resolver/ts.net".enable =
-    lib.mkIf config.services.tailscale.enable (lib.mkForce false);
 
   # ============================================================================
   # KEYBOARD
@@ -135,7 +138,9 @@ in
   system.activationScripts.postActivation.text =
     let
       device = "1241-41619-0"; # VendorID 0x04d9, ProductID 0xa293
-      remap = src: dst: "<dict><key>HIDKeyboardModifierMappingSrc</key><integer>${toString src}</integer><key>HIDKeyboardModifierMappingDst</key><integer>${toString dst}</integer></dict>";
+      remap =
+        src: dst:
+        "<dict><key>HIDKeyboardModifierMappingSrc</key><integer>${toString src}</integer><key>HIDKeyboardModifierMappingDst</key><integer>${toString dst}</integer></dict>";
       capsLock = 30064771129; # 0x700000039
       escape = 30064771113; # 0x700000029
       leftAlt = 30064771298; # 0x7000000E2
@@ -288,7 +293,11 @@ in
               enabled = true;
               value = {
                 # ascii 'v', keycode 9, shift+option (131072+524288)
-                parameters = [ 118 9 655360 ];
+                parameters = [
+                  118
+                  9
+                  655360
+                ];
                 type = "standard";
               };
             };
