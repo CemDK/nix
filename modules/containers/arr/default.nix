@@ -1,6 +1,5 @@
 {
   config,
-  pkgs,
   lib,
   ...
 }:
@@ -166,7 +165,7 @@ in
       ];
       podman.sdnotify = "healthy";
 
-      labels = labels;
+      inherit labels;
     };
 
     # podman-wireguard is gated on its tunnel healthcheck (sdnotify=healthy),

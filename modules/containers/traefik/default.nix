@@ -7,7 +7,7 @@
 let
   container = "traefik";
 
-  homelab = config.homelab;
+  inherit (config) homelab;
   shared = config.homelab.containers;
   cfg = config.homelab.containers.${container};
 
@@ -58,7 +58,7 @@ in
         shared.arr-stack.networks.media.name
       ];
 
-      environment = shared.environment;
+      inherit (shared) environment;
 
       environmentFiles = [
         config.sops.secrets."traefik/env".path

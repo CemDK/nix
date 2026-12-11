@@ -41,7 +41,7 @@
 
       # Exposes the unstable channel as `pkgs.unstable.<pkg>`
       overlays = [
-        (final: prev: {
+        (_final: prev: {
           unstable = import inputs.nixpkgs-unstable {
             inherit (prev.stdenv.hostPlatform) system;
             config.allowUnfree = true;

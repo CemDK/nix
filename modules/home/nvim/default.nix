@@ -88,4 +88,3 @@
       (lib.mkIf pkgs.stdenv.hostPlatform.isLinux inotify-tools)
     ];
 }
-

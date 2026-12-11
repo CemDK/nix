@@ -6,7 +6,7 @@
 let
   container = "navidrome";
 
-  homelab = config.homelab;
+  inherit (config) homelab;
   shared = config.homelab.containers;
   cfg = config.homelab.containers.${container};
 
@@ -62,7 +62,7 @@ in
 
       labels = helpers.mkTraefikLabels {
         name = container;
-        url = cfg.url;
+        inherit (cfg) url;
         inherit port;
       };
     };

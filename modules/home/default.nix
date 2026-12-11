@@ -113,7 +113,7 @@ in
   };
 
   xdg.configFile =
-    builtins.mapAttrs (name: config: {
+    builtins.mapAttrs (_name: config: {
       source = link "${config}";
       recursive = true;
     }) configs

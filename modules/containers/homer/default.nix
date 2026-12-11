@@ -6,7 +6,7 @@
 let
   container = "homer";
 
-  homelab = config.homelab;
+  inherit (config) homelab;
   shared = config.homelab.containers;
   cfg = config.homelab.containers.${container};
 
@@ -46,7 +46,7 @@ in
       pull = "newer";
       hostname = container;
       networks = [ shared.networks.traefik ];
-      environment = shared.environment;
+      inherit (shared) environment;
 
       volumes = [
         "${cfg.configDir}/data:/www/assets"
@@ -54,7 +54,7 @@ in
 
       labels = helpers.mkTraefikLabels {
         name = container;
-        url = cfg.url;
+        inherit (cfg) url;
         inherit port;
       };
     };

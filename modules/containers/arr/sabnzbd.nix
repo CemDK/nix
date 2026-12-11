@@ -7,7 +7,7 @@ let
   stack = "arr-stack";
   container = "sabnzbd";
 
-  homelab = config.homelab;
+  inherit (config) homelab;
   shared = config.homelab.containers;
   cfg = config.homelab.containers.${container};
 in
@@ -45,7 +45,7 @@ in
     virtualisation.oci-containers.containers.${container} = {
       image = "lscr.io/linuxserver/sabnzbd:latest";
       pull = "newer";
-      environment = shared.environment;
+      inherit (shared) environment;
 
       volumes = [
         "${cfg.configDir}/data/config:/config"

@@ -1,5 +1,4 @@
-{ pkgs, ... }:
-{
+_: {
   stylix = {
     enable = true;
     image = ../../../dotfiles/wallpapers/oat/autumn-season-leafs-plant-scene-generative-ai.jpg;
