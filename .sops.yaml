@@ -15,8 +15,19 @@
 keys:
   - &cem_ryzen ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICv2aYggpgL+gvqJZrAOcDbeFuoK28bExP6LLjoBj2J1
   - &lab_phy_01 age10mkxj6m3l33lzfwntx939msnmemedlsvlqzurqc90sjhp0xe5p6qcupz3j
+  - &cem_macbook ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMkxY16Fqr2xYCl3t3v+K63gP4YDblxU1to736/QwISu
+  - &ryzen ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICccaQ1dM9eX3BRkSKyaYp6XW+vELcZ1W+8nPfqUOuj+
+  - &macbook ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPIXMA9yEIskNoPKmHrceZRYKEDN2J7anJZuIs+of2Hv
 
 creation_rules:
+  - path_regex: secrets/dev/.*\.(yaml|json|env|ini)$
+    key_groups:
+      - age:
+          - *cem_ryzen
+          - *cem_macbook
+          - *ryzen
+          - *macbook
+
   # Machine-specific secrets (matched first — order matters)
   - path_regex: secrets/homelab/.*\.(yaml|json|env|ini)$
     key_groups:

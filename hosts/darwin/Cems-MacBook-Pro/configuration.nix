@@ -2,6 +2,7 @@
 {
   imports = [
     "${self}/hosts/darwin/common.nix"
+    "${self}/modules/features/wakatime"
     ./packages.nix
     ./brew.nix
   ];

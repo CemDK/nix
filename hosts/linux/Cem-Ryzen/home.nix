@@ -10,7 +10,9 @@
   imports = [
     "${self}/hosts/common.nix"
     ./packages.nix
+    ./sops.nix
     "${self}/modules/home"
+    "${self}/modules/features/wakatime"
   ];
 
   dev.enable = true;

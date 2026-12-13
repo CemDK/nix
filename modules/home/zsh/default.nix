@@ -98,8 +98,6 @@
 
       initContent = ''
 
-        export WAKATIME_HOME=$XDG_CONFIG_HOME/wakatime
-
         # HISTORY
         setopt MENU_COMPLETE
         setopt ALWAYS_TO_END

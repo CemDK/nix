@@ -160,6 +160,7 @@
             { common.host = host; }
             (hostDir + "/home.nix")
             stylix.homeModules.stylix
+            sops-nix.homeManagerModules.sops
           ];
         };
 

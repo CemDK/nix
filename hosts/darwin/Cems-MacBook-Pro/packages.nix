@@ -30,7 +30,6 @@ in
   # Add user packages here
   # This installs into $HOME/.nix-profile
   users.users.${user}.packages = with pkgs; [
-    wakatime-cli
     # (google-cloud-sdk.withExtraComponents [ google-cloud-sdk.components.gke-gcloud-auth-plugin ])
     # cloudfoundry-cli
     # gotools
