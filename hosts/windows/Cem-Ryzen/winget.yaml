@@ -100,11 +100,6 @@ properties:
         id: Microsoft.WindowsTerminal
         source: winget
     - resource: Microsoft.WinGet.DSC/WinGetPackage
-      id: docker-desktop
-      settings:
-        id: Docker.DockerDesktop
-        source: winget
-    - resource: Microsoft.WinGet.DSC/WinGetPackage
       id: visual-studio
       settings:
         id: Microsoft.VisualStudio.Community

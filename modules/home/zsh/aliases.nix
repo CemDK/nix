@@ -73,5 +73,6 @@
 
   lg = "lazygit";
 
-  qwen = ''pwsh.exe -NoProfile -ExecutionPolicy Bypass -File 'F:\Tools\llama\serve-qwen.ps1' '';
+  qwen = ''pwsh.exe -NoProfile -ExecutionPolicy Bypass -File 'F:\Tools\llama-b13132-bin-win-vulkan-x64\serve-qwen.ps1' '';
+  qwen4 = ''pwsh.exe -NoProfile -ExecutionPolicy Bypass -File 'F:\Tools\llama-b13132-bin-win-vulkan-x64\serve-qwen4.ps1' '';
 }

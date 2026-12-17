@@ -148,3 +148,29 @@ function minivnc {
         if (-not $ssh.HasExited) { Stop-Process -Id $ssh.Id -Force }
     }
 }
+
+# ============================================================================
+# WSL DISK COMPACTION
+# ============================================================================
+function wslcompact([string]$distro = 'Ubuntu') {
+    $body = @"
+`$ErrorActionPreference = 'Stop'
+`$base = Get-ChildItem HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss | Get-ItemProperty |
+    Where-Object DistributionName -eq '$distro' | Select-Object -ExpandProperty BasePath
+`$vhdx = Join-Path (`$base -replace '^\\\\\?\\', '') 'ext4.vhdx'
+`$before = (Get-Item `$vhdx).Length
+Write-Host "== fstrim in $distro"
+wsl.exe -d $distro -u root fstrim -av
+Write-Host '== wsl --shutdown'
+wsl.exe --shutdown
+foreach (`$i in 1..30) {
+    try { [IO.File]::Open(`$vhdx, 'Open', 'Read', 'None').Dispose(); break } catch { Start-Sleep 1 }
+}
+Write-Host "== Optimize-VHD `$vhdx"
+Optimize-VHD -Path `$vhdx -Mode Full
+`$after = (Get-Item `$vhdx).Length
+Write-Host ('DONE {0:N1} GB -> {1:N1} GB' -f (`$before / 1GB), (`$after / 1GB))
+"@
+    $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($body))
+    Start-Process powershell.exe -Verb RunAs -ArgumentList '-NoProfile', '-NoExit', '-EncodedCommand', $enc
+}
