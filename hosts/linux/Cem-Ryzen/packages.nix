@@ -21,7 +21,6 @@
     bun
     pastel
     unstable.opencode
-    unstable.codex
     sops
     # Git related
     lazygit
