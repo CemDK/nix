@@ -22,26 +22,14 @@ let
     wallpapers = "${localFiles}/wallpapers";
     xkb = "${localFiles}/xkb";
   };
-  claudeSkills = lib.mapAttrs' (
-    name: _:
-    lib.nameValuePair ".claude/skills/${name}" { source = link "${localFiles}/claude/skills/${name}"; }
-  ) (lib.filterAttrs (_: type: type == "directory") (builtins.readDir ../../dotfiles/claude/skills));
-  cstack = "${config.home.homeDirectory}/dev/personal/cstack/skills";
-  cstackSkills = lib.listToAttrs (
-    map (name: lib.nameValuePair ".claude/skills/${name}" { source = link "${cstack}/${name}"; }) [
-      "bespoke"
-      "commit-batches"
-    ]
-  );
 in
 {
   imports = [
     ./options.nix
     ./fzf
     ./nvim
+    ./skills
     ./zsh
-    { home.file = claudeSkills; }
-    { home.file = cstackSkills; }
   ];
 
   home = {

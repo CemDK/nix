@@ -21,7 +21,7 @@ else
   SWITCH_CMD := $(NH) home switch .
 endif
 
-.PHONY: bootstrap check lint switch update clean iso secrets secrets-homelab rekey sync deploy windows
+.PHONY: bootstrap check lint switch update update-skills clean iso secrets secrets-homelab rekey sync deploy windows
 
 # ============================================================================
 # BOOTSTRAP
@@ -60,6 +60,9 @@ switch:
 update:
 	@nix flake update
 	@$(SWITCH_CMD)
+
+update-skills:
+	@sync-agent-skills --update
 
 clean:
 	@$(NH) clean all --keep 3 --keep-since 7d --optimise

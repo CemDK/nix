@@ -279,3 +279,10 @@ Then reference the secret in the machine's `configuration.nix` `sops.secrets` at
 
 </details>
 
+## Agent Skills
+
+Shared agent skills across Claude Code, Codex, `agy`, OpenCode, and T3 Code are declared in `modules/home/skills/default.nix` and symlinked into `~/.agents/skills` and `~/.claude/skills` by `sync-agent-skills` (without adding skill inputs to `flake.nix`). Global rules live in `dotfiles/agents/AGENTS.md` and are live-linked to `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, and `~/.gemini/config/GEMINI.md` (OpenCode reads `~/.claude/CLAUDE.md` directly).
+
+- **Update third-party stacks (`tstack`, `cursor`):** `make update-skills` (or `sync-agent-skills --update`). Regular `make switch` never fetches updates for already-cloned repos; it only refetches when a stack's `repo` URL changes. Run `make switch` first after editing `stacks`.
+- **Add a third-party stack:** add an entry to `stacks` in `modules/home/skills/default.nix` (`repo`, optional `subdirs` / `exclude`) and run `make switch`. A `subdir` that no longer exists upstream fails the sync instead of unlinking its skills.
+- **Override an upstream skill:** put your version in `~/dev/personal/cstack/skills/<name>`, add it to `cstack.skills`, and add `<name>` to `exclude` on the upstream stack. Duplicate names, within one stack or across stacks, fail the sync on purpose.
