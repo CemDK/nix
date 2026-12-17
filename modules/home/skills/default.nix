@@ -8,6 +8,7 @@ let
   homeDir = config.home.homeDirectory;
   link = config.lib.file.mkOutOfStoreSymlink;
   agentsMd = "${homeDir}/.config/nix/dotfiles/agents/AGENTS.md";
+  pstackModelsMd = "${homeDir}/.config/nix/dotfiles/claude/rules/pstack-models.md";
 
   stacks = {
     tstack = {
@@ -20,6 +21,7 @@ let
       repo = "https://github.com/cursor/plugins.git";
       subdirs = [
         "harness/pstack/claude-code/skills"
+        "harness/pstack/claude-code/docs/harness"
         "thermos/skills"
       ];
     };
@@ -69,6 +71,7 @@ in
 
     file = {
       ".claude/CLAUDE.md".source = link agentsMd;
+      ".claude/rules/pstack-models.md".source = link pstackModelsMd;
       ".codex/AGENTS.md".source = link agentsMd;
       ".gemini/config/GEMINI.md".source = link agentsMd;
     };
