@@ -17,7 +17,6 @@ let
   homeConfig = hmConfig: {
     home = {
       packages = [ cfg.package ];
-      sessionVariables.WAKATIME_HOME = dirOf configFile;
       file.".wakatime.cfg".source = hmConfig.lib.file.mkOutOfStoreSymlink configFile;
     };
   };

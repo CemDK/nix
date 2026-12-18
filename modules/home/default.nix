@@ -109,6 +109,12 @@ in
       "direnv/direnvrc".text = ''
         source ${pkgs.nix-direnv}/share/nix-direnv/direnvrc
       '';
+      # One line per load ("direnv: loading ..."); errors print regardless of the filter.
+      "direnv/direnv.toml".text = ''
+        [global]
+        hide_env_diff = true
+        log_filter = "^loading"
+      '';
     };
 
   home.file = {
