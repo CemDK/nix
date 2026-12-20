@@ -62,7 +62,6 @@
       obs-studio
       protonup-qt
       wine
-      wayvnc
       # freecad # currently broken upstream
 
       # unity

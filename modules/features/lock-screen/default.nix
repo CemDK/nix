@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 let
   # hyprlock reads logind's PreparingForSleep before it starts the fingerprint
   # scan. Right after login that reply can land in sd-bus's queue without the
@@ -7,7 +7,7 @@ let
   hyprlock = pkgs.hyprlock.overrideAttrs (old: {
     postPatch = (old.postPatch or "") + ''
       substituteInPlace src/core/hyprlock.cpp \
-        --replace-fail "if (pollfds[1].revents & POLLIN /* dbus */) {" "if (dbusConn) {"
+        --replace-fail "if (pollfds[1].revents & POLLIN /* dbus */) {" "if (g_dbus->m_connection) {"
     '';
   });
 
@@ -43,6 +43,8 @@ in
     enable = true;
     package = hyprlock;
   };
+  # programs.hyprlock turns this on, but there is no hypridle.conf, so it crashed on every login
+  services.hypridle.enable = lib.mkForce false;
   # Layout lives in dotfiles/hypr/hyprlock.conf, so tweaks apply without a rebuild
   environment.etc."lock-screen/background.png".source = background;
 

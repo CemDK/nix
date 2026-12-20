@@ -23,6 +23,7 @@ in
     "${self}/modules/features/mango"
     "${self}/modules/features/sddm"
     "${self}/modules/features/steam"
+    "${self}/modules/features/libvirt"
     "${self}/modules/profiles/laptop/power-management.nix"
 
     # Hardware Support: WiFi, GPU, microphone, trackpoint, touchpad
@@ -60,6 +61,8 @@ in
       inherit user;
     };
     flatpak.enable = true;
+    # tailscaled starts at boot; the login from `tailscale up` persists in /var/lib/tailscale
+    tailscale.enable = true;
     gvfs.enable = true;
     udisks2.enable = true;
     dbus.enable = true;
@@ -97,12 +100,15 @@ in
     '';
   };
 
+  # flatpak turns on fonts.fontDir, which bakes a font path into xwayland and
+  # forces a local xwayland build. Nothing here uses X core fonts, so keep the cached one.
+  programs.xwayland.defaultFontPath = lib.mkForce "";
+
   # ============================================================================
   # NETWORKING & FIREWALL
   # ============================================================================
   networking.firewall.allowedTCPPorts = [
     53317 # localsend port
-    5900 # vnc port
     8081 # expo go
   ];
 
@@ -129,6 +135,18 @@ in
     };
   };
   # input.touchpad.disable_while_typing = false;
+
+  # Hibernation target: the 7.5G swap partition is too small for a 28G RAM image.
+  # systemd picks the highest-priority swap for hibernation and stores its location
+  # (incl. file offset) in an EFI variable, which the systemd initrd uses to resume,
+  # so no resume=/resume_offset= kernel params are needed.
+  swapDevices = [
+    {
+      device = "/var/lib/swapfile";
+      size = 32 * 1024; # MiB
+      priority = 10;
+    }
+  ];
 
   # ============================================================================
   # SYSTEM

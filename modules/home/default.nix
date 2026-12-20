@@ -98,6 +98,11 @@ in
     configHome = "${config.home.homeDirectory}/.config";
     dataHome = "${config.home.homeDirectory}/.local/share";
     stateHome = "${config.home.homeDirectory}/.local/state";
+    # writes user-dirs.dirs so flatpak's xdg-download resolves to ~/Downloads
+    userDirs = {
+      enable = pkgs.stdenv.hostPlatform.isLinux;
+      setSessionVariables = false; # the portal reads user-dirs.dirs, no XDG_*_DIR env vars needed
+    };
   };
 
   xdg.configFile =

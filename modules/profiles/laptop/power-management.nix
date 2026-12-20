@@ -11,7 +11,6 @@ let
 in
 {
   boot.kernelParams = [
-    "pcie_aspm.policy=powersupersave"
     "amdgpu.abmlevel=2"
     "amdgpu.dcfeaturemask=0xa" # 0x2 default + 0x8 PSR (panel self refresh, off by default on Cezanne)
     "iomem=relaxed" # needed for ryzenadj PCI access on kernel 6.18+
@@ -30,9 +29,13 @@ in
         CPU_ENERGY_PERF_POLICY_ON_BAT = "power";
         CPU_BOOST_ON_BAT = 0;
         PLATFORM_PROFILE_ON_BAT = "low-power";
-        PCIE_ASPM_ON_BAT = "powersupersave";
       };
     };
+
+    # Closing the lid suspends to RAM; after HibernateDelaySec (or earlier if the
+    # battery runs low) the system wakes and hibernates to swap.
+    # With an external monitor connected the lid is ignored (HandleLidSwitchDocked default).
+    logind.settings.Login.HandleLidSwitch = "suspend-then-hibernate";
 
     auto-cpufreq.enable = false;
     power-profiles-daemon.enable = false;
@@ -44,6 +47,8 @@ in
     '';
   };
 
+  systemd.sleep.settings.Sleep.HibernateDelaySec = "2h";
+
   systemd.services.ryzenadj-apply = {
     description = "Apply ryzenadj TDP limits for the current power source";
     wantedBy = [ "multi-user.target" ];
@@ -54,10 +59,7 @@ in
     };
   };
 
-  powerManagement = {
-    enable = true;
-    powertop.enable = true;
-  };
+  powerManagement.enable = true;
 
   environment.systemPackages = with pkgs; [
     ryzenadj

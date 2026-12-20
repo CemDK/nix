@@ -5,6 +5,10 @@ _: {
 
     polarity = "dark";
 
+    # The gtksourceview theme patches the library itself, so gtksourceview and
+    # everything using it (virt-manager) compile locally on every nixpkgs bump.
+    targets.gtksourceview.enable = false;
+
     base16Scheme = {
       base00 = "#23272E";
       base01 = "#1e2227";
