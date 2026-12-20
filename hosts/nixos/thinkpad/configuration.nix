@@ -121,7 +121,11 @@ in
   boot.loader = {
     systemd-boot.enable = true;
     efi.canTouchEfiVariables = true;
+    timeout = 1; # hold Space at boot to show the menu
   };
+
+  # Nothing on this laptop needs the network before login
+  systemd.services.NetworkManager-wait-online.enable = false;
 
   # ============================================================================
   # HARDWARE
