@@ -41,6 +41,9 @@ in
   common = {
     user = "cemdk";
     home = "/home/cemdk";
+    sshKeys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMkxY16Fqr2xYCl3t3v+K63gP4YDblxU1to736/QwISu cemdk@Cems-MacBook-Pro"
+    ];
   };
 
   # ============================================================================
