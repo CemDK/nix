@@ -5,6 +5,7 @@
     "${self}/modules/features/wakatime"
     ./packages.nix
     ./brew.nix
+    ./dev-servers.nix
   ];
 
   # ============================================================================

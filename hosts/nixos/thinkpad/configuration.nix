@@ -51,6 +51,11 @@ in
   # ============================================================================
   users.motd = "There is no motd ;)";
 
+  # The gtksourceview theme patches the library itself, so gtksourceview and
+  # everything using it (virt-manager) compile locally on every nixpkgs bump.
+  # Not in modules/features/stylix: stylix has no such target on nix-darwin.
+  stylix.targets.gtksourceview.enable = false;
+
   # Synaptics 06cb:00bd reader. Enroll with `fprintd-enroll`.
   # fprintd turns on fingerprint auth for every PAM service (sudo, sddm, polkit, ...)
   services.fprintd.enable = true;
