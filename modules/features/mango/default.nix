@@ -37,6 +37,8 @@ let
       RestartSec = 1;
     };
   };
+
+  wlopm = "${pkgs.wlopm}/bin/wlopm";
 in
 {
   imports = [ ../wayland-desktop ];
@@ -53,6 +55,7 @@ in
     mango-waybar = mangoService "Waybar (mango)" "${pkgs.waybar}/bin/waybar -c %h/.config/waybar/config-mango.jsonc";
     mango-swaybg = mangoService "Wallpaper (mango)" "${pkgs.swaybg}/bin/swaybg -m fill -i ${../../../dotfiles/wallpapers/oat/autumn-season-leafs-plant-scene-generative-ai.jpg}";
     mango-swayosd = mangoService "SwayOSD server (mango)" "${pkgs.swayosd}/bin/swayosd-server";
+    mango-screen-off = mangoService "Screen off after 5 idle minutes (mango)" "${pkgs.swayidle}/bin/swayidle -w timeout 300 '${wlopm} --off \"*\"' resume '${wlopm} --on \"*\"'";
   };
 
   environment.systemPackages = with pkgs; [
