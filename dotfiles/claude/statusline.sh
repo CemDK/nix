@@ -242,7 +242,7 @@ head_post+="${SEP}${ctx_col}${tok_fmt}${RESET} (${ctx_col}${ctx_int}%${RESET})"
 # (which reads the sample the previous render banked). Labelled "pace" and
 # colored against the brake thresholds (under 0.8x target green, under 1.15x
 # yellow, braking red), or "burn" in magenta while pacing is switched off.
-BUDGET="${CLAUDE_BUDGET:-$HOME/.local/scripts/claude-budget}"
+BUDGET="${CLAUDE_BUDGET:-}"
 if [[ -x "$BUDGET" ]]; then
   read -r burn burn_x burn_v burn_off <<<"$("$BUDGET" --json 2>/dev/null \
     | jq -r '[(.velocity_pct_h // 0), (.excess // 0), (.verdict // "unknown"), (.pacing_off_until // 0)] | join(" ")' 2>/dev/null)"

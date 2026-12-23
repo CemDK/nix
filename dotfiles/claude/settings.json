@@ -80,10 +80,6 @@
           {
             "type": "command",
             "command": "~/.local/scripts/claude-tmux-hook busy"
-          },
-          {
-            "type": "command",
-            "command": "~/.local/scripts/claude-budget --hint"
           }
         ]
       }
@@ -122,25 +118,6 @@
           {
             "type": "command",
             "command": "~/.local/scripts/claude-docker-inspect-guard"
-          }
-        ]
-      },
-      {
-        "matcher": "Agent",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.local/scripts/claude-budget --gate",
-            "timeout": 21600
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.local/scripts/claude-budget --throttle",
-            "timeout": 21600
           }
         ]
       }
