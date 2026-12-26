@@ -6,6 +6,7 @@
 }:
 let
   homeDir = config.home.homeDirectory;
+  cacheDir = "${config.xdg.dataHome}/agent-skills";
   link = config.lib.file.mkOutOfStoreSymlink;
   agentsMd = "${homeDir}/.config/nix/dotfiles/agents/AGENTS.md";
   pstackModelsMd = "${homeDir}/.config/nix/dotfiles/claude/rules/pstack-models.md";
@@ -23,6 +24,7 @@ let
         "harness/pstack/claude-code/skills"
         "harness/pstack/claude-code/docs/harness"
         "thermos/skills"
+        "thermos/agents"
       ];
     };
 
@@ -32,6 +34,7 @@ let
         "bespoke"
         "commit-batches"
         "council"
+        "delete-comments"
         "orchestrate"
       ]
       ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
@@ -46,8 +49,7 @@ let
 
   skillsConfig = pkgs.writeText "agent-skills-config.json" (
     builtins.toJSON {
-      inherit homeDir stacks;
-      cacheDir = "${config.xdg.dataHome}/agent-skills";
+      inherit homeDir cacheDir stacks;
       targets = [
         ".agents/skills" # agy, Codex, OpenCode, T3 Code
         ".claude/skills" # Claude Code, T3 Code
@@ -72,6 +74,10 @@ in
     file = {
       ".claude/CLAUDE.md".source = link agentsMd;
       ".claude/rules/pstack-models.md".source = link pstackModelsMd;
+      ".claude/agents/thermo-nuclear-review-subagent.md".source =
+        link "${cacheDir}/cursor/thermos/agents/thermo-nuclear-review-subagent.md";
+      ".claude/agents/thermo-nuclear-code-quality-review-subagent.md".source =
+        link "${cacheDir}/cursor/thermos/agents/thermo-nuclear-code-quality-review-subagent.md";
       ".codex/AGENTS.md".source = link agentsMd;
       ".gemini/config/GEMINI.md".source = link agentsMd;
     };
