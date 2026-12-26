@@ -31,7 +31,7 @@ let
   stopAll = lib.concatMapStrings (s: "${systemctl} stop ${s}.service || true\n") servicesToStop;
   startAll = lib.concatMapStrings (s: "${systemctl} start ${s}.service || true\n") servicesToStop;
 in
-{
+lib.mkIf containers.enable {
   sops.secrets."restic/password" = { };
 
   services.restic.backups.containers = {

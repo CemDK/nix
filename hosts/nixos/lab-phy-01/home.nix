@@ -28,6 +28,13 @@
   # ============================================================================
   # EXTRA PROGRAMS
   # ============================================================================
+  programs.git.enable = true;
+
+  programs.gh = {
+    enable = true;
+    gitCredentialHelper.enable = true;
+  };
+
   programs.eza = {
     enable = true;
     git = true;

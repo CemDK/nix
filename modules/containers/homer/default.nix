@@ -35,7 +35,7 @@ in
   # ============================================================================
   # CONFIG
   # ============================================================================
-  config = lib.mkIf cfg.enable {
+  config = lib.mkIf (shared.enable && cfg.enable) {
     homelab.containers.networks.consumers = [ container ];
     homelab.containers.requiredDirs = [
       { directory = "${cfg.configDir}/data"; }

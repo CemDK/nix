@@ -35,7 +35,7 @@ in
   # ============================================================================
   # CONFIG
   # ============================================================================
-  config = lib.mkIf (shared.${stack}.enable && cfg.enable) {
+  config = lib.mkIf (shared.enable && shared.${stack}.enable && cfg.enable) {
     homelab.containers.${stack}.services.${container}.port = "8080";
 
     homelab.containers.requiredDirs = [

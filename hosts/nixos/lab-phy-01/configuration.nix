@@ -44,6 +44,10 @@ in
   common = {
     user = "cemdk";
     home = "/home/cemdk";
+    sshKeys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMkxY16Fqr2xYCl3t3v+K63gP4YDblxU1to736/QwISu cemdk@Cems-MacBook-Pro"
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEK9NI+GOni/O6aZ1yj/JQVAhOJ5YiGRGK+K/y5MTpGp cemdk@mac-mini"
+    ];
   };
 
   # ============================================================================
@@ -60,6 +64,7 @@ in
     domain = "cemdk.net";
 
     containers = {
+      enable = false;
       configPath = "/home/${user}/.config/nix/modules/containers";
       storagePath = "/mnt/storage/data";
 
@@ -106,9 +111,9 @@ in
   # SERVICES
   # ============================================================================
   services = {
-    samba-wsdd.enable = true;
+    samba-wsdd.enable = false;
     samba = {
-      enable = true;
+      enable = false;
       openFirewall = true; # opens ports 139, 445
       settings = {
         global = {
@@ -201,11 +206,6 @@ in
     age = {
       sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
     };
-    secrets = {
-      "example/token" = {
-        owner = config.users.users.${user}.name;
-      };
-    };
   };
 
   # ============================================================================
@@ -213,6 +213,7 @@ in
   # ============================================================================
   boot = {
     loader = {
+      timeout = 1;
       systemd-boot.enable = true;
       efi.canTouchEfiVariables = true;
     };

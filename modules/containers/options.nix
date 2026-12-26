@@ -10,6 +10,12 @@ in
 {
   options.homelab = {
     containers = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Global switch for all homelab containers. When false, no container runs, whatever its own enable option says.";
+      };
+
       requiredDirs = lib.mkOption {
         type = lib.types.listOf (
           lib.types.submodule {
